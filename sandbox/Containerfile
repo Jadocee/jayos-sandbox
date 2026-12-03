@@ -73,6 +73,12 @@ RUN chmod -R u=rwX,go=rX /usr/local/share/jayos-sandbox \
 # used to be built for gave an exec 0000, and the file this image read
 # through BASH_ENV to undo it went with that engine.
 
+# No /etc/machine-id, as CI's container has none, and nothing here or in the
+# session makes one: the box is where a fault CI would meet is met first.
+# libdbus ends a process that asks for the machine's ID where there is none,
+# which is how jayos-screensaver's crash was found here, and a box with an ID
+# would have passed over it as CI would not.
+
 USER jay
 WORKDIR /src
 ENV XDG_RUNTIME_DIR=/tmp/xdg-runtime \

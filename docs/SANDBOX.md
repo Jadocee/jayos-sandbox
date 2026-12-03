@@ -287,6 +287,30 @@ which is what a surface at rest costs. Both were scripts the performance
 rounds of 2026-11-20 kept outside the tree. The log stays on until the next
 `up` or `restart`.
 
+### What it keeps of CI's container
+
+The box is built on the image CI's gate job runs in, Arch's
+`archlinux:base-devel`, and three things about it are kept as CI has them,
+on purpose, since a box that differed there would pass what CI fails:
+
+- **No `/etc/machine-id`.** The image has none, nor has CI's container, and
+  nothing the image or the session runs makes one. libdbus treats a missing
+  machine ID as a failed check that ends the process asking, and
+  `jayos-screensaver` ended so whenever a client asked it for the machine's
+  ID: the box's full check found it, as CI's would have. A box with an ID
+  would have passed over it.
+- **`awk` is gawk**, Arch's, as in CI, where a host's may be another awk.
+  gawk reads the escapes in a value handed over with `-v`, and three of
+  `tools/test-screensaver.sh`'s cases found nothing in the box for it, a
+  pattern given that way reaching gawk as an empty group; the suite hands it
+  over through the environment now.
+- **`rm` is coreutils' own**, with nothing in front of it, as CI's is. A host
+  that puts a guard of its own before `rm` fails suites that remove what
+  they made, and those pass in the box as they pass in CI.
+
+`tests/test-sandbox.sh` holds the first: no file of the image's or the
+session's makes a machine ID.
+
 ### Two modes, chosen by the device
 
 | mode | when | what runs |
@@ -1123,6 +1147,8 @@ And, since 2026-12-03, when the sandbox moved to a repository of its own:
   among them, the line that counts them, and the list's status.
 - The image's base: `archlinux:base-devel` by the digest
   `sandbox/PROVENANCE.md` records, and no other `FROM`.
+- No machine ID, as CI's container has none: nothing in the image, the
+  session or the scripts that drive them makes one.
 - The box's own packages, `BOX_ONLY`: after the checkout's list, each once
   and labelled as this repository's, and the checkout's where it names one
   too; in `box_harness`, so the gate's rules know them; every skip they

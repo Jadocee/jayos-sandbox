@@ -2416,6 +2416,12 @@ check "the image carries the EGL and GLES headers tools/test-crt.sh builds its h
 # the Containerfile builds on another.
 BASE_PROV="$ASSETS/PROVENANCE.md"
 base_field() { sed -nE "s/^\| $1 \| \`([^\`]+)\` \|$/\1/p" "$BASE_PROV" | head -1; }
+# No machine ID, as CI's container has none: the box is where a fault CI
+# would meet is met first, libdbus's ending of a process that asks for one
+# among them. Comments are stripped, since the Containerfile's says why.
+check "the image and the session make no machine ID, as CI's container has none" "0" \
+    "$(cat "$CONTAINERFILE" "$SANDBOX" "$ASSETS"/*.sh | grep -vE '^[[:space:]]*#' \
+        | grep -cE 'machine-id|machine_id|dbus-uuidgen|systemd-machine-id-setup|systemd-firstboot')"
 check "the image is built on Arch's base-devel by the digest sandbox/PROVENANCE.md records, and on nothing else" "1|1|1|2" \
     "$(base_field image | grep -cx 'docker\.io/library/archlinux:base-devel')|$(base_field digest | grep -cxE 'sha256:[0-9a-f]{64}')|$(grep -cxF "ARG BASE=$(base_field image)@$(base_field digest)" "$CONTAINERFILE")|$(grep -cE '^(ARG BASE|FROM)\b' "$CONTAINERFILE")"
 
