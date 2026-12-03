@@ -348,23 +348,23 @@ if python3 -I -c 'import yaml' 2>/dev/null; then
     }
     S='c["services"]["sandbox"]'
     check "it is YAML, and its container, hostname and image are create's names" "jayos-sandbox|jayos-sandbox|jayos-sandbox" \
-        "$(yaml_get "$CF_ROOTFUL" "$S[\"container_name\"] + \"|\" + $S[\"hostname\"] + \"|\" + $S[\"image\"]")"
+        "$(yaml_get "$CF_ROOTFUL" "${S}[\"container_name\"] + \"|\" + ${S}[\"hostname\"] + \"|\" + ${S}[\"image\"]")"
     check "rootful's runs as the uid given; rootless's maps the person to it, as create's do" \
         "1000:1000|None|None|keep-id:uid=1000,gid=1000|['label=disable']|['label=disable']" \
-        "$(yaml_get "$CF_ROOTFUL" "$S[\"user\"]")|$(yaml_get "$CF_ROOTFUL" "$S.get(\"userns_mode\")")|$(yaml_get "$CF_ROOTLESS" "$S.get(\"user\")")|$(yaml_get "$CF_ROOTLESS" "$S[\"userns_mode\"]")|$(yaml_get "$CF_ROOTFUL" "$S[\"security_opt\"]")|$(yaml_get "$CF_ROOTLESS" "$S[\"security_opt\"]")"
+        "$(yaml_get "$CF_ROOTFUL" "${S}[\"user\"]")|$(yaml_get "$CF_ROOTFUL" "$S.get(\"userns_mode\")")|$(yaml_get "$CF_ROOTLESS" "$S.get(\"user\")")|$(yaml_get "$CF_ROOTLESS" "${S}[\"userns_mode\"]")|$(yaml_get "$CF_ROOTFUL" "${S}[\"security_opt\"]")|$(yaml_get "$CF_ROOTLESS" "${S}[\"security_opt\"]")"
     check "and no pod in either, which Podman refuses beside --userns" "False|False" \
         "$(yaml_get "$CF_ROOTLESS" 'c["x-podman"]["in_pod"]')|$(yaml_get "$CF_ROOTFUL" 'c["x-podman"]["in_pod"]')"
     check "the tree at /src and the two volumes create makes, under create's names, so the two share one cache" \
         "$FULL:/src jayos-sandbox-target:/src/rust/target jayos-sandbox-node:/src/ts/node_modules|jayos-sandbox-target jayos-sandbox-node" \
-        "$(yaml_get "$CF_ROOTFUL" "\" \".join($S[\"volumes\"]) + \"|\" + \" \".join(v[\"name\"] for v in c[\"volumes\"].values())")"
+        "$(yaml_get "$CF_ROOTFUL" "\" \".join(${S}[\"volumes\"]) + \"|\" + \" \".join(v[\"name\"] for v in c[\"volumes\"].values())")"
     check "the render node and its groups only where there is one" "['$WORK/dri']|None" \
-        "$(yaml_get "$CF_ROOTLESS" "$S[\"devices\"]")|$(yaml_get "$CF_ROOTFUL" "$S.get(\"devices\")")"
+        "$(yaml_get "$CF_ROOTLESS" "${S}[\"devices\"]")|$(yaml_get "$CF_ROOTFUL" "$S.get(\"devices\")")"
     check "the build is build's: its Containerfile in its context, and the package list whole" \
         "Containerfile|$WORK/cache/context|$(tr '\n' ' ' <<< "$GOT")" \
-        "$(yaml_get "$CF_ROOTFUL" "$S[\"build\"][\"dockerfile\"] + \"|\" + $S[\"build\"][\"context\"] + \"|\" + $S[\"build\"][\"args\"][\"PACKAGES\"]")"
+        "$(yaml_get "$CF_ROOTFUL" "${S}[\"build\"][\"dockerfile\"] + \"|\" + ${S}[\"build\"][\"context\"] + \"|\" + ${S}[\"build\"][\"args\"][\"PACKAGES\"]")"
     check "behind a proxy the container and its build share the host's network, and the proxy is handed in" "host|host|http://127.0.0.1:3128|http://127.0.0.1:3128" \
-        "$(yaml_get "$CF_PROXY" "$S[\"network_mode\"] + \"|\" + $S[\"build\"][\"network\"] + \"|\" + $S[\"environment\"][\"https_proxy\"] + \"|\" + $S[\"build\"][\"args\"][\"https_proxy\"]")"
-    check "and with none, neither" "None|None" "$(yaml_get "$CF_ROOTFUL" "str($S.get(\"network_mode\")) + \"|\" + str($S[\"build\"].get(\"network\"))")"
+        "$(yaml_get "$CF_PROXY" "${S}[\"network_mode\"] + \"|\" + ${S}[\"build\"][\"network\"] + \"|\" + ${S}[\"environment\"][\"https_proxy\"] + \"|\" + ${S}[\"build\"][\"args\"][\"https_proxy\"]")"
+    check "and with none, neither" "None|None" "$(yaml_get "$CF_ROOTFUL" "str($S.get(\"network_mode\")) + \"|\" + str(${S}[\"build\"].get(\"network\"))")"
 else
     skip "the compose file read as YAML not exercised: python3 has no yaml module"
 fi
@@ -2698,7 +2698,7 @@ VERBS=$(grep -vE '^[[:space:]]*#' "$SANDBOX" | awk '/^case "\$verb" in$/ { on = 
 UNNAMED=""
 for v in $VERBS; do
     grep -qE "^#   sandbox\.sh $v( |$)" "$SANDBOX" || UNNAMED+="header:$v "
-    grep -qE "sandbox\.sh $v( |\`|$)|\`$v[\` ]" "$GUIDE" || UNNAMED+="guide:$v "
+    grep -qE "sandbox\.sh $v( |\`|$)|\`${v}[\` ]" "$GUIDE" || UNNAMED+="guide:$v "
 done
 check "every verb sandbox.sh takes, fifty-two, is in its header's list and in docs/SANDBOX.md" "52|" \
     "$(grep -c . <<< "$VERBS")|$UNNAMED"
