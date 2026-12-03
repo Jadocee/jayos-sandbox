@@ -819,7 +819,11 @@ for want of each: the JayOS checkout's `tools/ci/packages.sh` says which.
 And, since 2026-11-27, **firefox**, which `tools/test-browser-live.sh`
 starts headless over the two browser policies and the `user.js` block. And,
 since 2026-12-01, **fish, fzf, zoxide and eza**, for the cases that start a
-fish (above). And, since 2026-12-03, the box's own beside that list,
+fish (above). And, since 2026-12-03, **shellcheck**, which the checkout's
+`check_shellcheck` runs over every tracked script under `./install.sh
+--check`: CI's setup installed it apart from the list until then, so an image
+built from the list printed a skip where CI prints an ok. And, since
+2026-12-03, the box's own beside that list,
 `BOX_ONLY` in `sandbox/packages.sh`: **cava, typst, tinymist, fwupd,
 udisks2, usbguard and imagemagick**, for the cases the box's full check said
 were not exercised for want of each, which CI's container goes without.
