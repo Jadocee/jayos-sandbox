@@ -1,0 +1,74 @@
+[
+ {
+  "id": 0,
+  "name": "eDP-1",
+  "description": "Microsoft Corporation Surface Laptop Studio 2",
+  "make": "Microsoft Corporation",
+  "model": "0x1234",
+  "serial": "",
+  "width": 2400,
+  "height": 1600,
+  "refreshRate": 120.0,
+  "x": 0,
+  "y": 0,
+  "activeWorkspace": {
+   "id": 1,
+   "name": "1"
+  },
+  "reserved": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "scale": 1.6,
+  "transform": 0,
+  "focused": true,
+  "dpmsStatus": true,
+  "vrr": false,
+  "disabled": false,
+  "currentFormat": "XRGB8888",
+  "availableModes": [
+   "2400x1600@120.00Hz",
+   "2400x1600@60.00Hz",
+   "1920x1280@60.00Hz"
+  ]
+ },
+ {
+  "id": 1,
+  "name": "DP-3",
+  "description": "Dell Inc. AW2723DF 4R2T7G3",
+  "make": "Dell Inc.",
+  "model": "AW2723DF",
+  "serial": "",
+  "width": 2560,
+  "height": 1440,
+  "refreshRate": 164.8,
+  "x": 1500,
+  "y": -1440,
+  "activeWorkspace": {
+   "id": 2,
+   "name": "2"
+  },
+  "reserved": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "scale": 1.0,
+  "transform": 0,
+  "focused": false,
+  "dpmsStatus": true,
+  "vrr": false,
+  "disabled": false,
+  "currentFormat": "XRGB8888",
+  "availableModes": [
+   "2560x1440@164.80Hz",
+   "2560x1440@143.97Hz",
+   "2560x1440@59.95Hz",
+   "1920x1080@60.00Hz",
+   "1280x720@60.00Hz"
+  ]
+ }
+]

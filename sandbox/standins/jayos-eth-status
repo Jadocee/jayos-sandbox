@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-eth-status, as jayos-wifi-scan's is for
+# Wi-Fi: with no arguments -- how network/eth_panel_logic.sh asks -- the state
+# `sandbox-session network wired <state>` chose; with none chosen, or with
+# `parse`, the real helper.
+state="${SANDBOX_NET:-/nonexistent}/wired.json"
+if [[ $# -eq 0 && -r "$state" ]]; then
+    cat "$state"
+    exit 0
+fi
+exec "${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-eth-status" "$@"

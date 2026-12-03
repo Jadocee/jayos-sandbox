@@ -1,0 +1,29 @@
+#cloud-config
+# The VM's first boot, read by cloud-init from the NoCloud seed that
+# sandbox.sh presents as a FAT drive labelled CIDATA, which puts the key
+# it made for this cache in place of the placeholder under
+# ssh_authorized_keys.
+#
+# jay may use sudo without a password: bootstrap.sh --apply has no terminal to
+# ask in here, and the VM runs with -snapshot, so nothing it does outlives it.
+users:
+  - name: jay
+    groups: [wheel]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "@SSH_KEY@"
+# No packages: vm-bootstrap copies the tree in with git archive and tar, and
+# a packages step needs the guest's network, which a host behind a proxy does
+# not give it. Under TCG, cloud-init's config stage spends most of a minute
+# generating locales whatever this file asks.
+# sshd from bootcmd, in cloud-init's first stage: runcmd is its last, and under
+# TCG here that stage had not run eighteen minutes after the one before it
+# finished, so a VM whose sshd waited on it could not be reached at all.
+# --no-block, since a start that waits inside cloud-init's own stage can wait
+# on cloud-init.
+bootcmd:
+  - [systemctl, enable, --now, --no-block, sshd]
+runcmd:
+  - [sh, -c, "echo jayos-sandbox-ready > /dev/console"]

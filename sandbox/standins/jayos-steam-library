@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-steam-library. With a game state chosen
+# (`sandbox-session game <state>`), `list` answers the state's library -- a
+# name and a cover the session drew for each game -- so Quick Resume's screen,
+# pill and tile have a title and art to draw, as an installed Steam would give
+# them. Anything else, and every verb with no state chosen, is the real
+# helper's.
+state="${SANDBOX_NET:-/nonexistent}/game.json"
+real="${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-steam-library"
+if [[ "${1:-}" == list && -r "$state" ]]; then
+    exec jq -c '.library' "$state"
+fi
+exec "$real" "$@"

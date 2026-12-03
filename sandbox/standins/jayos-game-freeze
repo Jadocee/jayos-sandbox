@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-game-freeze. A container has no game to
+# freeze and no user manager to freeze it through, so Quick Resume's island
+# pill, the quick launch's tile and the service's notes could not be drawn at
+# all. With a state chosen (`sandbox-session game <state>`, from
+# sandbox/games/), it answers from the state, and the shell's verbs
+# change it as the real helper's would:
+#
+#   status               the games, as the real one prints them
+#   thaw [<scope>]       that game, or every one, running again
+#   quit <scope>         that game gone
+#   freeze <pid> [--appid=N]   a game frozen under game-<appid>.scope, or
+#                        game-pid<pid>.scope with no appid
+#   force-quit <pid> ... nothing to end; ok
+#
+# With none chosen, the real helper, arguments and all. Every change is
+# written whole and renamed into place, so a status never reads half a state.
+state="${SANDBOX_NET:-/nonexistent}/game.json"
+real="${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-game-freeze"
+[[ -r "$state" ]] || exec "$real" "$@"
+
+change() { # change <jq filter> [jq args...]
+    local filter="$1"; shift
+    jq "$@" "$filter" "$state" > "$state.tmp" && mv -f "$state.tmp" "$state"
+}
+
+case "${1:-}" in
+    status) jq -c '.games' "$state" ;;
+    thaw)
+        if [[ -n "${2:-}" ]]; then
+            jq -e --arg s "$2" 'any(.games[]; .scope == $s)' "$state" >/dev/null \
+                || { echo "no game scope $2" >&2; exit 1; }
+            change '.games |= map(if .scope == $s then .state = "running" else . end)' --arg s "$2"
+        else
+            change '.games |= map(.state = "running")'
+        fi ;;
+    quit)
+        [[ -n "${2:-}" ]] || { echo "usage: jayos-game-freeze quit <scope>" >&2; exit 2; }
+        jq -e --arg s "$2" 'any(.games[]; .scope == $s)' "$state" >/dev/null \
+            || { echo "no game scope $2" >&2; exit 1; }
+        change '.games |= map(select(.scope != $s))' --arg s "$2" ;;
+    freeze)
+        [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "usage: jayos-game-freeze freeze <pid> [--appid=N]" >&2; exit 2; }
+        appid=""; [[ "${3:-}" =~ ^--appid=([0-9]+)$ ]] && appid="${BASH_REMATCH[1]}"
+        if [[ -n "$appid" ]]; then scope="game-$appid.scope"; else scope="game-pid$2.scope"; fi
+        change '.games |= (map(select(.scope != $s)) + [{scope: $s, appid: $a, state: "frozen", pids: [($p | tonumber)], since: now | floor}])' \
+            --arg s "$scope" --arg a "$appid" --arg p "$2" ;;
+    force-quit) exit 0 ;;
+    *) exec "$real" "$@" ;;
+esac

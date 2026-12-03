@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-bluetooth. The container has no BlueZ and
+# no system bus, so the real daemon has nothing to watch. With a state chosen
+# (`sandbox-session network bluetooth <state>`), `watch` prints it once a
+# second as the daemon's state line and answers every command ok, which is
+# what the popup and the Bluetooth page read. `daemon` does the same: it is
+# what services/BluetoothService.qml runs, reading its states and writing its
+# commands on the one stream, and the bar's devices are drawn from it. It
+# used to wait and print nothing, so in the sandbox the bar never
+# drew a connected device. Each command it is sent is kept in
+# bluetooth-commands.log beside the state, so a scan the shell asks for can be
+# counted. With none chosen, the package's own program where it is installed,
+# and otherwise nothing, as on a machine without it.
+state="${SANDBOX_NET:-/nonexistent}/bluetooth.json"
+real="${SANDBOX_REAL_PKG_BIN:-/usr/bin}/jayos-bluetooth"
+if [[ ! -r "$state" ]]; then
+    [[ -x "$real" ]] && exec "$real" "$@"
+    echo "jayos-bluetooth: not installed (the sandbox's stand-in has no state chosen)" >&2
+    exit 127
+fi
+case "${1:-}" in
+    watch|daemon)
+        # This client's scan, as the daemon reports it: `scanning` is the
+        # asking client's own interest, and the adapter discovers while one
+        # is held and it is powered. The state files' own words were drawn
+        # as a scan on whether anything had asked or not.
+        scan=false
+        while :; do
+            if IFS= read -r -t 1 line; then
+                # Every command kept, with the client's pid, so what the shell
+                # asked of the daemon, a scan above all, can be counted.
+                printf '%s %s %s\n' "$(date +%s)" "$$" "$line" >> "${state%/*}/bluetooth-commands.log"
+                id=$(sed -n 's/.*"id": *"\{0,1\}\([0-9]*\).*/\1/p' <<< "$line")
+                op=$(sed -n 's/.*"op": *"\([a-z-]*\)".*/\1/p' <<< "$line")
+                if [[ "$op" == scan ]]; then
+                    [[ "$line" == *'"on":true'* || "$line" == *'"on": true'* ]] && scan=true || scan=false
+                fi
+                printf '{"event":"reply","id":"%s","op":"%s","ok":true,"error":"","message":""}\n' "$id" "$op"
+            elif (( $? <= 128 )); then
+                # At the end of its input read answers at once, not after its
+                # second, and the loop printed the state as fast as it could:
+                # some 200 lines a second, a core spent, for a `daemon` started
+                # with nothing to read (tests/test-sandbox.sh). A
+                # timeout is over 128; anything else waits the second here.
+                sleep 1
+            fi
+            # One line, as the daemon prints each state.
+            s=$(tr -d '\n' < "$state" 2>/dev/null)
+            [[ -n "$s" ]] || continue
+            powered=false
+            [[ "$s" =~ \"powered\":\ *true ]] && powered=true
+            discovering=false
+            [[ $scan == true && $powered == true ]] && discovering=true
+            s=$(sed -E "s/\"scanning\": *(true|false)/\"scanning\": $scan/g; s/\"discovering\": *(true|false)/\"discovering\": $discovering/g" <<< "$s")
+            printf '%s\n' "$s"
+        done ;;
+    *) exit 0 ;;
+esac

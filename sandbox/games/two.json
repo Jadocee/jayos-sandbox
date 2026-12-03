@@ -1,0 +1,10 @@
+{
+  "games": [
+    { "scope": "game-620.scope", "appid": "620", "state": "frozen", "pids": [4242, 4243], "ago": 7400 },
+    { "scope": "game-1245620.scope", "appid": "1245620", "state": "frozen", "pids": [5150], "ago": 95 }
+  ],
+  "library": [
+    { "appid": "620", "name": "Portal 2", "cover": ["#2b5d8a", "#f0a33a"] },
+    { "appid": "1245620", "name": "Elden Ring", "cover": ["#3a2a14", "#c9a55a"] }
+  ]
+}

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-wifi-scan. A container has no Wi-Fi card
+# and no NetworkManager, so the network popup drew one state, "no adapter",
+# and nothing of its design could be seen. `panel` -- what the
+# popup asks for (network/wifi_panel_logic.sh) -- prints the state
+# `sandbox-session network wifi <state>` chose, from sandbox/network/;
+# with none chosen, or any other verb, the real helper runs, so a session that
+# chose nothing is the one it always was.
+#
+# Reached through the session's helper directory (session.sh, standin_bins),
+# never installed over the real one: install.sh's checks read ~/.local/bin.
+state="${SANDBOX_NET:-/nonexistent}/wifi.json"
+if [[ "${1:-}" == panel && -r "$state" ]]; then
+    cat "$state"
+    exit 0
+fi
+exec "${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-wifi-scan" "$@"
