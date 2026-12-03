@@ -727,6 +727,11 @@ until 2026-11-19, and the lessons they taught are in them now.
     `ts/node_modules` skipped after it: lines no change had moved. The
     steps' own installs find everything in the caches and print CI's lines.
     A fetch that fails is said, and the steps go on to say what it left out.
+    pnpm's fetch writes a virtual store and the record an install leaves
+    under `ts/node_modules`, which install.sh read as an install of the
+    lockfile, so it installed nothing and the build found no Rolldown: the
+    gate removes the `ts/node_modules` the fetch made, and keeps one that
+    was there before it.
   - It runs under a runner's umask, 022: an exec's is 0000, and the first run
     checked the clone out world-writable, which the login guard's suite
     failed on.

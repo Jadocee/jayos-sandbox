@@ -1352,9 +1352,11 @@ check "  and the image makes its user" "1" "$(grep -cx "RUN $MAKE_USER -m -U -s 
 # stand-ins for getent, runuser, cargo and pnpm: as ci, from the checkout,
 # through the proxy in both spellings and nothing else of the caller's,
 # cargo's then pnpm's, each tried whatever the other did, and never the
-# gate's failure.
+# gate's failure. pnpm's writes the virtual store and record a real fetch
+# writes under ts/node_modules, which install.sh read as an install, so the
+# checkout is held to having none after it but one it had before.
 PF="$WORK/prefetch"
-mkdir -p "$PF/bin" "$PF/home/.local/bin" "$PF/co"
+mkdir -p "$PF/bin" "$PF/home/.local/bin" "$PF/co/ts"
 cat > "$PF/bin/getent" <<PF_END
 #!/bin/bash
 [[ "\$*" == "passwd ci" && ! -e "$PF/no-ci" ]] && echo "ci:x:1001:1001::$PF/home:/bin/bash"
@@ -1370,6 +1372,7 @@ for tool in cargo pnpm; do
     cat > "$PF/home/.local/bin/$tool" <<PF_END
 #!/bin/bash
 echo "$tool \$*|\$PWD|\${https_proxy:-}|\${HTTPS_PROXY:-}|\${HOME:-}|\${USER:-}|\${PF_CANARY:-none}" >> "$PF/log"
+[[ "$tool" == pnpm && -d ts ]] && mkdir -p ts/node_modules/.pnpm && : > ts/node_modules/.modules.yaml
 [[ -e "$PF/$tool-fails" ]] && exit 1
 exit 0
 PF_END
@@ -1393,6 +1396,13 @@ OUT=$(prefetch_run "$PROXY" "")
 check "  with one, cargo's then pnpm's, as ci, from the checkout, through the proxy in both spellings and nothing else of the caller's" \
     "runuser -u ci --|cargo fetch --locked --manifest-path rust/Cargo.toml --quiet|$PF_FETCHED|pnpm --dir ts fetch --frozen-lockfile --silent|$PF_FETCHED|gate: fetch, through the proxy (T)|status 0" \
     "$(paste -sd'|' "$PF/log")|$(paste -sd'|' <<< "$OUT")"
+check "  and the checkout left with no ts/node_modules, which the fetch made" "0" \
+    "$(find "$PF/co" -path '*/node_modules*' | grep -c .)"
+mkdir -p "$PF/co/ts/node_modules/kept"
+OUT=$(prefetch_run "$PROXY" "")
+check "  but one it had before the fetch kept" "1|status 0" \
+    "$(find "$PF/co/ts/node_modules" -maxdepth 1 -name kept | grep -c .)|$(tail -n 1 <<< "$OUT")"
+rm -rf "${PF:?}/co/ts/node_modules"
 OUT=$(prefetch_run "" "http://upper.test:3128")
 check "  the proxy named in capitals alone reaching both" "2|status 0" \
     "$(grep -c '|http://upper.test:3128|http://upper.test:3128|' "$PF/log")|$(tail -n 1 <<< "$OUT")"
@@ -1408,6 +1418,8 @@ rm -f "$PF/cargo-fails"
 OUT=$(prefetch_run "$PROXY" "")
 check "  and pnpm's alone after cargo's fetch" "1|1|status 0" \
     "$(grep -c '^cargo ' "$PF/log")|$(grep -cx 'gate: could not fetch through the proxy: pnpm; the steps say what that leaves out' <<< "$OUT")|$(tail -n 1 <<< "$OUT")"
+check "  a pnpm fetch that fails leaving no ts/node_modules either" "0" \
+    "$(find "$PF/co" -path '*/node_modules*' | grep -c .)"
 rm -f "$PF/pnpm-fails"
 OUT=$(prefetch_run "$PROXY" "" "$PF/nowhere")
 check "  a checkout it cannot enter fetching nothing, said" "0|1|status 0" \

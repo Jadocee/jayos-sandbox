@@ -294,7 +294,8 @@ compare_sorted() {
 # reads ts/node_modules skipped after it: lines the change never moved. The
 # steps' own installs find everything here, and print CI's lines. Without a
 # proxy nothing is fetched, and a fetch that fails is said and left to the
-# steps, whose lines say what it took from them. Both are tried either way.
+# steps, whose lines say what it took from them. Both are tried either way,
+# and the checkout is left as it was, with no ts/node_modules it did not have.
 prefetch() {
     local p="${https_proxy:-${HTTPS_PROXY:-}}" home
     [[ -n "$p" ]] || return 0
@@ -308,7 +309,15 @@ prefetch() {
             cd "$1" || { echo "gate: cannot enter $1, so nothing was fetched" >&2; exit 2; }
             failed=""
             cargo fetch --locked --manifest-path rust/Cargo.toml --quiet || failed+=" cargo"
+            # pnpm fetch fills the store through a virtual store it writes
+            # under ts/node_modules, with the record an install leaves.
+            # install.sh read that pair as an install of this lockfile and
+            # ran none, and the build found no Rolldown, so a tree the fetch
+            # made goes, and the steps install from the store, as the runner
+            # in CI does from the registry.
+            [[ -e ts/node_modules ]] && kept=1 || kept=0
             pnpm --dir ts fetch --frozen-lockfile --silent || failed+=" pnpm"
+            (( kept )) || rm -rf -- ts/node_modules
             [[ -z "$failed" ]] \
                 || echo "gate: could not fetch through the proxy:$failed; the steps say what that leaves out" >&2
         ' _ "$1" </dev/null
