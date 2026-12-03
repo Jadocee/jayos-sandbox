@@ -1348,6 +1348,78 @@ check "  runs CI's steps with no terminal, and compares with the commit's own ba
 check "  with a runner's umask, not the exec's 0000, so the clone's modes are git's" "1" "$(grep -cx 'umask 022' <<< "$CODE_GATE")"
 check "  and the image makes its user" "1" "$(grep -cx "RUN $MAKE_USER -m -U -s /bin/bash ci" "$ASSETS/Containerfile")"
 
+# The fetch before CI's steps, through the gate's library mode, with
+# stand-ins for getent, runuser, cargo and pnpm: as ci, from the checkout,
+# through the proxy in both spellings and nothing else of the caller's,
+# cargo's then pnpm's, each tried whatever the other did, and never the
+# gate's failure.
+PF="$WORK/prefetch"
+mkdir -p "$PF/bin" "$PF/home/.local/bin" "$PF/co"
+cat > "$PF/bin/getent" <<PF_END
+#!/bin/bash
+[[ "\$*" == "passwd ci" && ! -e "$PF/no-ci" ]] && echo "ci:x:1001:1001::$PF/home:/bin/bash"
+exit 0
+PF_END
+cat > "$PF/bin/runuser" <<PF_END
+#!/bin/bash
+echo "runuser \$1 \$2 \$3" >> "$PF/log"
+shift 3
+exec "\$@"
+PF_END
+for tool in cargo pnpm; do
+    cat > "$PF/home/.local/bin/$tool" <<PF_END
+#!/bin/bash
+echo "$tool \$*|\$PWD|\${https_proxy:-}|\${HTTPS_PROXY:-}|\${HOME:-}|\${USER:-}|\${PF_CANARY:-none}" >> "$PF/log"
+[[ -e "$PF/$tool-fails" ]] && exit 1
+exit 0
+PF_END
+done
+chmod +x "$PF/bin/"* "$PF/home/.local/bin/"*
+prefetch_run() { # prefetch_run <https_proxy> <HTTPS_PROXY> [checkout]: what it said, then its status
+    : > "$PF/log"
+    (
+        export PATH="$PF/bin:$PATH" PF_CANARY=leaked https_proxy="$1" HTTPS_PROXY="$2" SANDBOX_GATE_LIB=1
+        # shellcheck source=../sandbox/gate.sh
+        source "$GATE"
+        prefetch "${3:-$PF/co}"
+    ) 2>&1 | sed -E 's/ \([0-9]{2}:[0-9]{2}:[0-9]{2}\)$/ (T)/'
+    echo "status ${PIPESTATUS[0]}"
+}
+PROXY="http://proxy.test:3128"
+PF_FETCHED="$PF/co|$PROXY|$PROXY|$PF/home|ci|none"
+OUT=$(prefetch_run "" "")
+check "the gate's fetch: with no proxy, nothing is fetched and nothing said" "status 0|0" "$OUT|$(grep -c . "$PF/log")"
+OUT=$(prefetch_run "$PROXY" "")
+check "  with one, cargo's then pnpm's, as ci, from the checkout, through the proxy in both spellings and nothing else of the caller's" \
+    "runuser -u ci --|cargo fetch --locked --manifest-path rust/Cargo.toml --quiet|$PF_FETCHED|pnpm --dir ts fetch --frozen-lockfile --silent|$PF_FETCHED|gate: fetch, through the proxy (T)|status 0" \
+    "$(paste -sd'|' "$PF/log")|$(paste -sd'|' <<< "$OUT")"
+OUT=$(prefetch_run "" "http://upper.test:3128")
+check "  the proxy named in capitals alone reaching both" "2|status 0" \
+    "$(grep -c '|http://upper.test:3128|http://upper.test:3128|' "$PF/log")|$(tail -n 1 <<< "$OUT")"
+touch "$PF/cargo-fails"
+OUT=$(prefetch_run "$PROXY" "")
+check "  a cargo that fails said, pnpm still tried, and the gate going on" "1|1|status 0" \
+    "$(grep -c '^pnpm ' "$PF/log")|$(grep -cx 'gate: could not fetch through the proxy: cargo; the steps say what that leaves out' <<< "$OUT")|$(tail -n 1 <<< "$OUT")"
+touch "$PF/pnpm-fails"
+OUT=$(prefetch_run "$PROXY" "")
+check "  both failing named together" "1|status 0" \
+    "$(grep -cx 'gate: could not fetch through the proxy: cargo pnpm; the steps say what that leaves out' <<< "$OUT")|$(tail -n 1 <<< "$OUT")"
+rm -f "$PF/cargo-fails"
+OUT=$(prefetch_run "$PROXY" "")
+check "  and pnpm's alone after cargo's fetch" "1|1|status 0" \
+    "$(grep -c '^cargo ' "$PF/log")|$(grep -cx 'gate: could not fetch through the proxy: pnpm; the steps say what that leaves out' <<< "$OUT")|$(tail -n 1 <<< "$OUT")"
+rm -f "$PF/pnpm-fails"
+OUT=$(prefetch_run "$PROXY" "" "$PF/nowhere")
+check "  a checkout it cannot enter fetching nothing, said" "0|1|status 0" \
+    "$(grep -cE '^(cargo|pnpm) ' "$PF/log")|$(grep -cx "gate: cannot enter $PF/nowhere, so nothing was fetched" <<< "$OUT")|$(tail -n 1 <<< "$OUT")"
+touch "$PF/no-ci"
+OUT=$(prefetch_run "$PROXY" "")
+check "  and with no ci to fetch as, nothing run, and that said" "0|1|status 0" \
+    "$(grep -c . "$PF/log")|$(grep -cx 'gate: ci has no home, so nothing was fetched' <<< "$OUT")|$(tail -n 1 <<< "$OUT")"
+rm -f "$PF/no-ci"
+check "  the run fetching once, after ci owns the checkout and before the first step" "1|1" \
+    "$(grep -cx 'prefetch "$W/jayos"' <<< "$CODE_GATE")|$(awk '/^tools\/ci\/arch-setup\.sh person / && !a { a = NR } /^prefetch "\$W\/jayos"$/ && !p { p = NR } /^for step in / && !f { f = NR } END { print (a && p && f && a < p && p < f) ? 1 : 0 }' <<< "$CODE_GATE")"
+
 # suites and mutate, over a tree made here.
 mkdir -p "$WORK/st/tools"
 printf '#!/bin/bash\necho "  3 passed"\n' > "$WORK/st/tools/test-good.sh"

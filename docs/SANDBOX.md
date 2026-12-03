@@ -675,7 +675,8 @@ until 2026-11-19, and the lessons they taught are in them now.
   `ts/node_modules` with the tree, and the mounted tree is never changed.
 - **`gate [ref]`** is CI's gate job for a commit (`sandbox/gate.sh`):
   the commit cloned into `/work/jayos`, `ci`'s home emptied but for the build
-  caches, the job's apply, check and jayos-check with no terminal, and
+  caches, what the commit's lockfiles name fetched into them through the
+  proxy, the job's apply, check and jayos-check with no terminal, and
   `tools/ci-gate.sh compare` against that commit's baseline. `ci` is a user
   the image makes; no script may make one. Run it in the foreground, or under
   `setsid`, never `nohup`: nohup's ignored SIGHUP reaches every suite the gate
@@ -717,6 +718,15 @@ until 2026-11-19, and the lessons they taught are in them now.
     was taken out.
   - `sandbox/gate.sh --sort <baseline> <log>...` sorts logs a gate
     left, anywhere and as anyone, through the same `tools/ci-gate.sh compare`.
+  - Behind a proxy, since 2026-12-03, cargo's registry and pnpm's store are
+    filled first, as `ci`, with `cargo fetch --locked` and `pnpm fetch`
+    through the proxy that `sandbox.sh` hands the gate. CI's runner reaches
+    the registries itself, and `arch-setup.sh`'s `as-person` drops the proxy
+    with the rest of the runner's environment, so the box's apply had said
+    "pnpm install failed" where CI's installs, and every suite that reads
+    `ts/node_modules` skipped after it: lines no change had moved. The
+    steps' own installs find everything in the caches and print CI's lines.
+    A fetch that fails is said, and the steps go on to say what it left out.
   - It runs under a runner's umask, 022: an exec's is 0000, and the first run
     checked the clone out world-writable, which the login guard's suite
     failed on.

@@ -7,8 +7,10 @@
 #   1. /src at <ref> cloned into /work/jayos, or fetched into the clone there,
 #      checked out clean but for the two build directories.
 #   2. `ci`'s home emptied but for its build caches, as CI restores only those.
-#   3. tools/ci/arch-setup.sh's person, then record apply, check and
-#      jayos-check, each with no terminal, as the job's steps are.
+#   3. tools/ci/arch-setup.sh's person, what the commit's two lockfiles name
+#      fetched through the proxy into the caches step 2 keeps, then record
+#      apply, check and jayos-check, each with no terminal, as the job's
+#      steps are.
 #   4. tools/ci-gate.sh compare against that commit's own
 #      tools/ci/gate-baseline.txt, and the lines baseline would write, for a
 #      change that moves one to record them from.
@@ -280,6 +282,39 @@ compare_sorted() {
     sort_differences <<< "$out"
 }
 
+# prefetch <checkout>: what the checkout's two lockfiles name, fetched as ci
+# through the proxy into cargo's registry and pnpm's store, which step 2
+# keeps, with pnpm's metadata, which its release-age policy reads.
+#
+# CI's runner reaches the registries itself, so its install.sh fetches what a
+# changed lockfile names. The box reaches them only through the proxy
+# sandbox.sh hands this script, and arch-setup.sh's as-person starts every
+# step with `env -i`, which drops it, as it should for CI. The gate's apply
+# then said "pnpm install failed" where CI's installs, and every suite that
+# reads ts/node_modules skipped after it: lines the change never moved. The
+# steps' own installs find everything here, and print CI's lines. Without a
+# proxy nothing is fetched, and a fetch that fails is said and left to the
+# steps, whose lines say what it took from them. Both are tried either way.
+prefetch() {
+    local p="${https_proxy:-${HTTPS_PROXY:-}}" home
+    [[ -n "$p" ]] || return 0
+    home=$(getent passwd ci | cut -d: -f6)
+    [[ -n "$home" ]] || { echo "gate: ci has no home, so nothing was fetched" >&2; return 0; }
+    echo "gate: fetch, through the proxy ($(date +%T))"
+    runuser -u ci -- env -i HOME="$home" USER=ci LOGNAME=ci SHELL=/bin/bash \
+        PATH="$home/.local/bin:/usr/local/bin:/usr/bin" LANG=C.UTF-8 TERM=dumb \
+        https_proxy="$p" HTTPS_PROXY="$p" \
+        bash --norc --noprofile -c '
+            cd "$1" || { echo "gate: cannot enter $1, so nothing was fetched" >&2; exit 2; }
+            failed=""
+            cargo fetch --locked --manifest-path rust/Cargo.toml --quiet || failed+=" cargo"
+            pnpm --dir ts fetch --frozen-lockfile --silent || failed+=" pnpm"
+            [[ -z "$failed" ]] \
+                || echo "gate: could not fetch through the proxy:$failed; the steps say what that leaves out" >&2
+        ' _ "$1" </dev/null
+    return 0
+}
+
 [[ "${SANDBOX_GATE_LIB:-0}" == 1 ]] && return 0 2>/dev/null
 
 if [[ "${1:-}" == --sort ]]; then
@@ -335,6 +370,7 @@ find "$home" -mindepth 1 -maxdepth 1 ! -name .cargo ! -name .local -exec rm -rf 
 export CI_PERSON=ci CI_WORKSPACE="$W/jayos" CI_LOGS="$W/logs"
 rm -rf "$CI_LOGS"
 tools/ci/arch-setup.sh person || exit 2
+prefetch "$W/jayos"
 for step in "apply|./install.sh --apply" "check|./install.sh --check" "jayos-check|jayos-check all ~/.config"; do
     echo "gate: ${step%%|*} ($(date +%T))"
     tools/ci/arch-setup.sh record "${step%%|*}" "${step#*|}" </dev/null > "$W/run-${step%%|*}.out" 2>&1
