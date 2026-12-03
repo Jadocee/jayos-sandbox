@@ -820,13 +820,16 @@ And, since 2026-11-27, **firefox**, which `tools/test-browser-live.sh`
 starts headless over the two browser policies and the `user.js` block. And,
 since 2026-12-01, **fish, fzf, zoxide and eza**, for the cases that start a
 fish (above). And, since 2026-12-03, the box's own beside that list,
-`BOX_ONLY` in `sandbox/packages.sh`: **cava, typst, tinymist, fwupd, udisks2
-and usbguard**, for the cases the box's full check said were not exercised
-for want of each, which CI's container goes without. `sandbox/packages.sh`
-says what each is for, and why imagemagick, umockdev,
+`BOX_ONLY` in `sandbox/packages.sh`: **cava, typst, tinymist, fwupd,
+udisks2, usbguard and imagemagick**, for the cases the box's full check said
+were not exercised for want of each, which CI's container goes without.
+`sandbox/packages.sh` says what each is for, and why umockdev,
 xdg-desktop-portal-kde, podman and the Bibata cursor are left out though a
-suite skips for want of each: imagemagick turns a skip into a failure, an
-open finding of JayOS's, and the AUR alone has the cursor. Each takes effect
+suite skips for want of each: the AUR alone has the cursor. ImageMagick
+came last, once JayOS's `wallpaper_prep.sh` refused a decode ImageMagick
+7.1.2 only warns over; with a checkout from before that,
+`tools/test-wallpaper.sh`'s cut thumbnail fails in the box, as it would on
+a machine with ImageMagick. Each takes effect
 at the next `build`, or in a box `packages install` is run in, and until
 then `up` says what the image lacks.
 

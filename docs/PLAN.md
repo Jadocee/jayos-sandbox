@@ -185,9 +185,9 @@ that (it was `tools/sandbox/packages.sh` until the move):
   each with its reason.
 
 To that `sandbox/packages.sh` adds the box's own, `BOX_ONLY`, since
-2026-12-03: cava, typst, tinymist, fwupd, udisks2 and usbguard, which a JayOS
-suite runs where they are installed and CI's container goes without, each
-with its reason there, beside those left out and why.
+2026-12-03: cava, typst, tinymist, fwupd, udisks2, usbguard and imagemagick,
+which a JayOS suite runs where they are installed and CI's container goes
+without, each with its reason there, beside those left out and why.
 
 The desktop stage's `OPTIONAL` features are left out: each turns on one
 feature, and the large ones cost the image more than a screenshot gains.

@@ -166,8 +166,8 @@ BOX_ONLY_NEW=$(grep -vxF -f <(printf '%s\n' "$CI_GOT") <<< "$BOX_ONLY_NOW")
 check "then the box's own, BOX_ONLY, that the checkout's list lacks, after it, each labelled as this repository's" \
     "$(printf '%s\n' "$CI_GOT" "$BOX_ONLY_NEW")|$(grep -c . <<< "$BOX_ONLY_NEW")" \
     "$GOT|$(grep -c $'\tsandbox/packages.sh BOX_ONLY$' <<< "$SOURCES")"
-check "  cava, typst, tinymist, fwupd, udisks2 and usbguard among them, and not imagemagick, umockdev, xdg-desktop-portal-kde or podman" \
-    "6|0" "$(grep -cxE 'cava|typst|tinymist|fwupd|udisks2|usbguard' <<< "$GOT")|$(grep -cxE 'imagemagick|umockdev|xdg-desktop-portal-kde|podman|podman-compose' <<< "$GOT")"
+check "  cava, typst, tinymist, fwupd, udisks2, usbguard and imagemagick among them, and not umockdev, xdg-desktop-portal-kde or podman" \
+    "7|0" "$(grep -cxE 'cava|typst|tinymist|fwupd|udisks2|usbguard|imagemagick' <<< "$GOT")|$(grep -cxE 'umockdev|xdg-desktop-portal-kde|podman|podman-compose' <<< "$GOT")"
 
 # A package the desktop stage gains is in the next image, with nothing else
 # edited: the point of reading the list rather than writing it.
@@ -2202,7 +2202,7 @@ while read -r pkg re; do
     grep -qE -- "$re" <<< "$BASE_SKIPS" || DEAD+="$pkg "
 done <<< "$ANSWERS"
 check "every package HARNESS_ANSWERS names is one box_harness names, and each answers a skip tools/ci/gate-baseline.txt holds" \
-    "18||" "$(grep -c . <<< "$ANSWERS")|$NOT_HARNESS|$DEAD"
+    "19||" "$(grep -c . <<< "$ANSWERS")|$NOT_HARNESS|$DEAD"
 # The same of HARNESS_MOVES, whose first half is a line the baseline holds.
 MOVES=$(source "$PACKAGES"; printf '%s\n' "${HARNESS_MOVES[@]}")
 BASE_BODIES=$(sed -nE 's/^[a-z-]+: //p' "$SRC/tools/ci/gate-baseline.txt")
@@ -2359,21 +2359,21 @@ OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G6"/{app
 check "and as the box with fish, fzf, zoxide and eza prints them, every line that moves is the box's own" \
     "1 1 1|5 1|0|1|2|2|2|5" \
     "$(cat "$G6/apply.moved")|$CHECK_MOVED|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, fzf, fish, eza installed in the box)' <<< "$OUT")|$(grep -cF '(fish, zoxide, fzf, eza installed in the box, so not put off)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((fish|fzf|zoxide|eza), which the image installs for the suites\)' <<< "$OUT")"
-# And with BOX_ONLY's too, as the box prints them once it has those six: the
-# skips five of them answer gone, the two lines usbguard and udisks2 move
-# moved, and cava and udisksctl gone from the optional programs missing and
-# from the count of packages to install. Each line here is one the box's
-# check printed without them.
+# And with BOX_ONLY's too, as the box prints them once it has those seven:
+# the skips six of them answer gone, the two lines usbguard and udisks2 move
+# moved, and cava, udisksctl and magick gone from the optional programs
+# missing and from the count of packages to install. Each line here is one
+# the box's check printed without them.
 G7="$WORK/g7"; mkdir -p "$G7"
 cp "$G6/jayos-check.log" "$G7/"
 awk '
     /^  note [0-9]+ optional missing: / {
         line = $0; sub(/^.* optional missing: /, "", line); m = split(line, w, " "); kept = ""; gone = 0
-        for (i = 1; i <= m; i++) if (w[i] == "cava" || w[i] == "udisksctl") gone++; else kept = kept " " w[i]
-        printf "  note %d optional missing:%s\n", m - gone, kept; moved += (gone == 2); next
+        for (i = 1; i <= m; i++) if (w[i] == "cava" || w[i] == "udisksctl" || w[i] == "magick") gone++; else kept = kept " " w[i]
+        printf "  note %d optional missing:%s\n", m - gone, kept; moved += (gone == 3); next
     }
     /^  note Install [0-9]+ package\(s\) from the repos / {
-        match($0, /[0-9]+/); c = substr($0, RSTART, RLENGTH); sub(/Install [0-9]+ /, "Install " (c - 2) " "); print; moved++; next
+        match($0, /[0-9]+/); c = substr($0, RSTART, RLENGTH); sub(/Install [0-9]+ /, "Install " (c - 3) " "); print; moved++; next
     }
     { print }
     END { print moved + 0 > "/dev/stderr" }' "$G6/apply.log" > "$G7/apply.log" 2> "$G7/apply.moved"
@@ -2382,7 +2382,12 @@ printf '         %s\n' \
     "the real typst's output not exercised: no typst on PATH" \
     "the real tinymist's output not exercised: no tinymist on PATH" \
     "a real fwupdmgr not exercised: fwupd is not installed here" \
-    "the comparison not exercised: usbguard-rule-parser is not installed (it comes with usbguard)" > "$G7/answered"
+    "the comparison not exercised: usbguard-rule-parser is not installed (it comes with usbguard)" \
+    "a WebP wallpaper not exercised: no ImageMagick here that writes WebP" \
+    "the thumbnails' format not exercised: no ImageMagick here" \
+    "the tile's probe under Qt not exercised: no ImageMagick to make its pictures with" \
+    "the photograph's pixels not exercised: no ImageMagick to read them" \
+    "the photograph's dominant colour not exercised: no ImageMagick" > "$G7/answered"
 awk -v answered="$G7/answered" '
     BEGIN { while ((getline l < answered) > 0) drop[l] = 1 }
     ($0 in drop) { dropped++; next }
@@ -2395,9 +2400,9 @@ awk -v answered="$G7/answered" '
     { print }
     END { printf "%d %d\n", dropped, moved > "/dev/stderr" }' "$G6/check.log" > "$G7/check.log" 2> "$G7/check.moved"
 OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G7"/{apply,check,jayos-check}.log 2>&1 | sed -n '/^gate: the differences, sorted$/,$p'); rc=$?
-check "and as the box with BOX_ONLY's six too prints them, every line that moves is the box's own" \
-    "2|5 2|0|1|2|2|5|4" \
-    "$(cat "$G7/apply.moved")|$(cat "$G7/check.moved")|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, cava, fzf, udisksctl, fish, eza installed in the box)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((cava|typst|tinymist|fwupd|usbguard), which the image installs for the suites\)' <<< "$OUT")|$(grep -cE '\((usbguard|udisks2), which the image installs for the suites, moves the line\)' <<< "$OUT")"
+check "and as the box with BOX_ONLY's seven too prints them, every line that moves is the box's own" \
+    "2|10 2|0|1|2|2|10|4" \
+    "$(cat "$G7/apply.moved")|$(cat "$G7/check.moved")|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, cava, fzf, udisksctl, fish, magick, eza installed in the box)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((cava|typst|tinymist|fwupd|usbguard|imagemagick), which the image installs for the suites\)' <<< "$OUT")|$(grep -cE '\((usbguard|udisks2), which the image installs for the suites, moves the line\)' <<< "$OUT")"
 
 CODE_GATE=$(grep -vE '^[[:space:]]*#' "$GATE")
 check "the gate in the box runs the commit's compare and baseline, sorted by this repository's gate.sh, and exits as the sort does" "1|1" \

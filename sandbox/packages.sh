@@ -48,14 +48,17 @@ source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/jayos.sh"
 #                 with it too, since they would act on real hardware.
 #   usbguard      tools/test-usbguard.sh's comparison with the real
 #                 usbguard-rule-parser.
-BOX_ONLY=(cava typst tinymist fwupd udisks2 usbguard)
+#   imagemagick   tools/test-wallpaper.sh's WebP wallpaper, its
+#                 thumbnails' format and its tile's probe, and
+#                 tools/test-default-wallpaper.sh's reading of the
+#                 photograph's pixels and dominant colour. With it a
+#                 checkout whose wallpaper_prep.sh takes a decode that
+#                 ImageMagick 7.1.2 only warns over, as JayOS's did before
+#                 it refused one, fails tools/test-wallpaper.sh's cut
+#                 thumbnail here, as it would on a machine with it.
+BOX_ONLY=(cava typst tinymist fwupd udisks2 usbguard imagemagick)
 
 # Left out, though a suite skips for want of each:
-#   imagemagick   tools/test-wallpaper.sh's thumbnail whose scan is cut
-#                 short and closed with an end marker, which ImageMagick
-#                 7.1.2 decodes without the error the case waits for: every
-#                 box run would fail there until JayOS mends the case, an
-#                 open finding its docs/REVIEW.md records.
 #   umockdev      for tools/test-usbguard.sh's live run, whose daemon has no
 #                 umockdev backend in Arch's build, so the run failed 6 with
 #                 it. Without it the live run says so and skips.
@@ -94,6 +97,7 @@ HARNESS_ANSWERS=(
     'tinymist no tinymist on PATH$'
     'fwupd fwupd is not installed here$'
     'usbguard usbguard-rule-parser is not installed'
+    'imagemagick not exercised: no ImageMagick'
 )
 
 # And a line CI prints that a package the image installs turns into another,
