@@ -50,6 +50,26 @@ box's `sandbox-session` at it. A session that was up from before the move
 holds links into `/src/tools/sandbox/` for its stand-ins, so restart it once,
 with `sandbox.sh restart`.
 
+## One run on a box at a time
+
+Two runs on one box interleave: a `sync` rewrites the tree under an `exec`
+that is reading it, a `restart` takes the shell away from a `shot`, and each
+run's results are then partly the other's. So every verb that changes or
+reads a box's tree or session takes that box's lock first and, where another
+run holds it, says so -- *waiting for another run on jayos-sandbox to end*
+-- and waits its turn. `build`, `compose-file` and the VM's verbs take none:
+a run on the box does not disturb them, nor they it.
+
+The lock is `<name>.lock` in the sandbox's cache, `~/.cache/jayos-sandbox/`
+unless `SANDBOX_CACHE` names another, one for each box, and `SANDBOX_LOCK`
+names another file. `sandbox.sh` holds it, and nothing the run starts does:
+the verb runs as a child with the lock's descriptor closed, as `flock -o`
+runs a command, so a session `up` leaves running does not keep it. A caller
+needs no `flock` of its own now. One that still starts the script under
+`flock -o` over the file `SANDBOX_LOCK` names holds the very lock the run
+would wait on, and the run goes on under its caller's hold rather than
+waiting on itself.
+
 ## The container
 
 ```bash
@@ -91,6 +111,7 @@ sandbox.sh logs 100           # the shell's log
 sandbox.sh verify             # Hyprland --verify-config on the installed Lua
 sandbox.sh verify --trace 'hl.window_rule('   # the same, and each hl.* call the Lua made that matches
 sandbox.sh suites quick-resume components   # suites in the box: each one's status and tally
+sandbox.sh suites --summary installers qml theming   # a line each, what it found, and a count
 sandbox.sh mutate quick-resume mutations.json   # a suite over a copy of the tree, as it is, then once per mutation
 sandbox.sh gate               # CI's gate for HEAD, as a fresh `ci`, compared with tools/ci/gate-baseline.txt
 sandbox.sh sync               # SANDBOX_TREE made the JayOS checkout's, by content, and its HEAD where it is a clone
@@ -599,6 +620,13 @@ until 2026-11-19, and the lessons they taught are in them now.
   says each one's exit status and the line its tally ends on, keeping the
   whole output under the session's state. It exits as a suite does: 0 when
   every one passed, 2 when none failed and one could not run, 1 otherwise.
+  **`suites --summary <name>...`**, since 2026-12-03, is for a long list
+  read at a glance, as a helper kept outside the tree printed it: for each,
+  its status and the last line that says what it found -- its tally, a
+  failure, a skip or why it could not run, since a suite that could not run
+  prints no tally -- or its last line where none does, then one line that
+  counts those that passed and names each that failed or could not run. Its
+  status is the same.
 - **fish 4 over `config/fish/config.fish`** runs in the box's gate, and in
   `suites terminal-shell desktop-extras devtools theming`, since 2026-12-01:
   fish, fzf, zoxide and eza are in the image's list (the JayOS checkout's
@@ -1070,5 +1098,23 @@ And, since 2026-12-03, when the sandbox moved to a repository of its own:
 - The session's two habits the machine shares: Hyprland started with no
   `-c`, on `hypr/hyprland.lua`, and a keyboard held on sway's seat before
   the shell starts.
+- One run on a box at a time: a verb waits while another run holds the
+  box's lock, says so, and runs once that run has ended; the lock is the
+  box's own under the cache, or `SANDBOX_LOCK`; every verb of the dispatch
+  is filed as one that takes it or one that does not, and one that does not
+  goes on; nothing a run leaves running holds it after the run; a run under
+  its caller's `flock -o` on the same file goes on; and the run a lock was
+  taken for does not take it again. Where a verb that takes the lock does
+  not end, the suite stops at once, a failure, rather than hanging every
+  case after it.
+- `suites --summary`: each suite's status and the last line saying what it
+  found, a suite that stopped before its tally and one that could not run
+  among them, the line that counts them, and the list's status.
+- No engine but its own stand-ins: a Podman that refuses everything stands
+  first on `PATH` for the whole run, so a check whose own stand-in is
+  missing fails rather than reaching a real one, and none does; the suite
+  will not start, and exits 2, where `podman` resolves to anything else; and
+  a run's cache and the box's lock are under the suite's own directory,
+  whatever the caller's environment names.
 
 It starts no container and no VM.

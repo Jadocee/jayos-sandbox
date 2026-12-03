@@ -603,23 +603,56 @@ pad_press() { # pad_press press <button>... | hold <button> <ms>
 
 # ── what a check is driven with ───────────────────────────────────────────────
 
-# suites <name>...: each tools/test-<name>.sh in turn, its exit status and the
-# line its tally ends on, its whole output kept under $STATE/suites. 0 when
-# every one passed, 2 when none failed and one could not run, 1 otherwise --
-# the suites' own three statuses, which a list of them keeps.
+# suites [--summary] <name>...: each tools/test-<name>.sh in turn, its exit
+# status and the line its tally ends on, its whole output kept under
+# $STATE/suites. 0 when every one passed, 2 when none failed and one could
+# not run, 1 otherwise -- the suites' own three statuses, which a list of
+# them keeps.
+#
+# --summary is for a long list read at a glance. A suite that could not run
+# prints no tally, and one that stopped part of the way prints none either,
+# so each line is the last that says what the suite found -- its tally, a
+# failure, a skip or why it could not run -- or its last line where none
+# does; and the list ends on one line that counts them, naming each that
+# failed and each that could not run, with the same status.
 suites() {
-    (( $# )) || { echo "usage: sandbox-session suites <name>..." >&2; return 1; }
-    local s rc worst=0 log="${STATE}/suites"
+    local summary=0
+    if [[ "${1:-}" == --summary ]]; then
+        summary=1
+        shift
+    fi
+    (( $# )) || { echo "usage: sandbox-session suites [--summary] <name>..." >&2; return 1; }
+    local s rc worst=0 log="${STATE}/suites" text found passed=0 failed=() unrun=()
     mkdir -p "$log"
     for s in "$@"; do
         if [[ ! "$s" =~ ^[a-z0-9-]+$ || ! -r "$SRC/tools/test-$s.sh" ]]; then
-            printf '%-22s no suite tools/test-%s.sh\n' "$s" "$s"; worst=1; continue
+            printf '%-22s no suite tools/test-%s.sh\n' "$s" "$s"; worst=1; failed+=("$s"); continue
         fi
         ( cd "$SRC" && timeout 1800 bash "tools/test-$s.sh" ) </dev/null > "$log/$s.log" 2>&1; rc=$?
-        printf '%-22s %-4s %s\n' "$s" "$rc" "$(sed 's/\x1b\[[0-9;]*m//g' "$log/$s.log" | grep -aE '[0-9]+ passed' | tail -1 | sed 's/^ *//')"
-        if (( rc == 2 )); then (( worst == 0 )) && worst=2; elif (( rc != 0 )); then worst=1; fi
+        text=$(sed 's/\x1b\[[0-9;]*m//g' "$log/$s.log")
+        if (( summary )); then
+            found=$(grep -aE '[0-9]+ (passed|failed)|not exercised|could not run|^ *(skip|fail|FAIL) ' <<< "$text" | tail -1)
+            [[ -n "$found" ]] || found=$(grep -av '^[[:space:]]*$' <<< "$text" | tail -1)
+        else
+            found=$(grep -aE '[0-9]+ passed' <<< "$text" | tail -1)
+        fi
+        printf '%-22s %-4s %s\n' "$s" "$rc" "$(sed 's/^ *//' <<< "$found")"
+        if (( rc == 2 )); then
+            (( worst == 0 )) && worst=2
+            unrun+=("$s")
+        elif (( rc != 0 )); then
+            worst=1
+            failed+=("$s")
+        else
+            passed=$((passed + 1))
+        fi
     done
-    echo "logs in $log"
+    if (( summary )); then
+        printf '%d suite%s: %d passed, %d failed%s, %d could not run%s; logs in %s\n' "$#" "$( (( $# == 1 )) || echo s)" \
+            "$passed" "${#failed[@]}" "${failed[*]:+ (${failed[*]})}" "${#unrun[@]}" "${unrun[*]:+ (${unrun[*]})}" "$log"
+    else
+        echo "logs in $log"
+    fi
     return $worst
 }
 

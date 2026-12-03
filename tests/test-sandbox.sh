@@ -25,15 +25,24 @@
 # fallback, decoded again. What is READ: the Containerfile, and that nothing
 # calls pkgbuilds/build.sh. Podman, sway, Hyprland, Quickshell and QEMU are
 # not run here, and podman-compose only where it is installed: the JayOS
-# checkout's docs/REVIEW.md says what was run through them, and where.
+# checkout's docs/REVIEW.md says what was run through them, and where. A
+# Podman that refuses everything stands first on PATH for the whole run, and
+# the suite will not start where podman is anything else, so a check whose
+# own stand-in is missing cannot reach a real box.
 #
 # A path that is not this repository's own -- tools/, install.d/, config/,
 # docs/REVIEW.md and the rest -- is the JayOS checkout's, found as
 # sandbox/jayos.sh finds it. With none, nothing here can run.
 #
-# Exit: 0 clean, 1 a failure, 2 a subject missing.
+# Exit: 0 clean, 1 a failure, 2 a subject missing, or a podman the suite
+# cannot stand in front of.
 
 set -uo pipefail
+
+# A caller's SANDBOX_ names -- a box, a lock, a cache -- reach no run here:
+# each check names what it means, and one carried in would aim a run at the
+# caller's box or have it wait on the caller's lock.
+unset "${!SANDBOX_@}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The JayOS checkout, found as sandbox.sh finds it and handed on, so that
@@ -63,6 +72,32 @@ command -v python3 >/dev/null || { echo "no python3, which the capture check and
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/qs-test-sandbox.XXXXXX")" \
     || { echo "no temporary directory" >&2; exit 2; }
 trap 'rm -rf "$WORK"' EXIT
+
+# No check may reach a real engine. A Podman that refuses everything, and
+# keeps what it was asked, stands first on PATH for the whole run, so a
+# check's own stand-in, put before it, is the only Podman a run can reach,
+# and one whose stand-in is missing -- a section cut away, a path misspelt --
+# fails rather than driving the box of whoever runs the suite. Section 8
+# holds that none reached it. The cache a run is given no other of, and with
+# it the box's lock, is under this directory too, never the caller's.
+GUARD="$WORK/guard"
+mkdir -p "$GUARD" && : > "$WORK/guard.log" \
+    || { echo "could not make the suite's own stand-in Podman" >&2; exit 2; }
+cat > "$GUARD/podman" <<GUARD_END
+#!/bin/sh
+printf '%s\n' "\$*" >> "$WORK/guard.log"
+echo "podman \$*: refused by the suite's own stand-in, since no check may reach a real engine" >&2
+exit 125
+GUARD_END
+chmod +x "$GUARD/podman"
+export PATH="$GUARD:$PATH"
+export SANDBOX_CACHE="$WORK/cache.default"
+# A podman found before it -- a function carried in from the caller, a PATH
+# this script did not make -- is one no check here can stand in front of.
+if [[ "$(command -v podman)" != "$GUARD/podman" ]]; then
+    echo "podman is $(command -v podman || echo missing), not the suite's own stand-in: a check could reach a real engine, so nothing here runs" >&2
+    exit 2
+fi
 
 # shellcheck source=/dev/null
 source "$SRC/tools/lib/absent.sh"
@@ -199,6 +234,26 @@ as_podman() { # as_podman <script>
     local d="$WORK/engines/$(basename "$1")"
     mkdir -p "$d" && ln -sf "$1" "$d/podman" && echo "$d"
 }
+
+# A verb that takes the box's lock runs itself again as a child, which the
+# lock was taken for and which must not wait on it. One that did would hang
+# at the first such verb below, and every case after it with it, rather than
+# fail; so a locked verb that does not end stops the suite here, a failure.
+# timeout signals its whole process group, the waiting child among it.
+cat > "$FAKES/okengine" <<'SHEND'
+#!/usr/bin/env bash
+exit 0
+SHEND
+chmod +x "$FAKES/okengine"; as_podman "$FAKES/okengine" >/dev/null
+OUT=$(timeout 20 env PATH="$WORK/engines/okengine:$PATH" SANDBOX_CACHE="$WORK/okcache" \
+    bash "$SANDBOX" status 2>&1); rc=$?
+if (( rc == 124 )); then
+    bad "a verb that takes the box's lock ends, its own child not waiting on it: status had not ended after 20 s, so nothing after it can run"
+    printf '%s\n' "$OUT" | tail -3 | sed 's/^/         /'
+    printf '\n  \033[31m%d passed, %d failed\033[0m\n' "$PASS" "$FAIL"
+    exit 1
+fi
+pass "a verb that takes the box's lock ends, its own child not waiting on it"
 cat > "$FAKES/infoengine" <<'SHEND'
 #!/usr/bin/env bash
 [[ "$*" == "info --format {{.Host.Security.Rootless}}" ]] && printf '%s\n' "$INFO_SAYS"
@@ -423,6 +478,124 @@ tree_of() { # tree_of [VAR=value...]: the tree the copy's sandbox.sh would mount
 }
 check "the tree a box mounts is the checkout found, unless SANDBOX_TREE names another" "$LK/jayos|$LK/env|$LK/cwd" \
     "$(tree_of)|$(tree_of JAYOS_TREE="$LK/env")|$(tree_of JAYOS_TREE="$LK/env" SANDBOX_TREE="$LK/cwd")"
+
+# ── 2d. one run on a box at a time ──────────────────────────────────────────
+step "a run on a box takes the box's lock, and waits its turn, saying so, where another run holds it"
+
+# The stand-in Podman logs each call; with LOCK_MARK it says whether that
+# file was there when it was asked, and with LOCK_LINGER it leaves a process
+# running with every descriptor it was given, as a podman an exec leaves
+# behind does, its pid written there.
+cat > "$FAKES/lockengine" <<'SHEND'
+#!/usr/bin/env bash
+a="$*"; printf '%s\n' "${a//$'\n'/ }" >> "$ENGINE_LOG"
+if [[ -n "${LOCK_MARK:-}" ]]; then
+    if [[ -e "$LOCK_MARK" ]]; then echo after >> "$ENGINE_LOG"; else echo before >> "$ENGINE_LOG"; fi
+fi
+if [[ -n "${LOCK_LINGER:-}" ]]; then
+    sleep 30 </dev/null >/dev/null 2>&1 &
+    echo "$!" >> "$LOCK_LINGER"
+fi
+exit 0
+SHEND
+chmod +x "$FAKES/lockengine"; as_podman "$FAKES/lockengine" >/dev/null
+L="$WORK/box.lock"
+LOCK_ENV=(PATH="$WORK/engines/lockengine:$PATH" ENGINE_LOG="$WORK/lock.log" SANDBOX_UID=1000 SANDBOX_GID=1000
+    SANDBOX_CACHE="$WORK/lockcache" SANDBOX_LOCK="$L" https_proxy= HTTPS_PROXY=)
+lock_run() { env -u SANDBOX_LOCKED "${LOCK_ENV[@]}" bash "$SANDBOX" "$@"; }
+# held_until <file>: the lock taken by a run of another's, held until the
+# file is made, or a minute on, so that what runs under it is under it however
+# slow the machine is; returns once it is held.
+held_until() {
+    flock -o "$L" sh -c 'i=0; while [ ! -e "$1" ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done' _ "$1" &
+    HOLDER=$!
+    lock_held
+}
+lock_held() {
+    local i
+    for i in $(seq 100); do
+        flock -n "$L" true || return 0
+        sleep 0.05
+    done
+}
+
+OUT=$(SANDBOX_CACHE="$WORK/lockcache" in_sandbox 'printf "%s\n" "$LOCK"')
+OUT+="|$(SANDBOX_CACHE="$WORK/lockcache" SANDBOX_NAME=other in_sandbox 'printf "%s\n" "$LOCK"')"
+OUT+="|$(SANDBOX_CACHE="$WORK/lockcache" SANDBOX_LOCK="$WORK/mine.lock" in_sandbox 'printf "%s\n" "$LOCK"')"
+check "the lock is the box's own, under the cache, and SANDBOX_LOCK names another" \
+    "$WORK/lockcache/jayos-sandbox.lock|$WORK/lockcache/other.lock|$WORK/mine.lock" "$OUT"
+
+# Every verb of the dispatch, filed: one that touches a box takes its lock,
+# and the rest are named here, so a verb added to neither list is found.
+VERBS=$(awk '/^case "\$verb" in$/ { on = 1; next } on && /^esac$/ { exit } on' "$SANDBOX" | grep -vE '^[[:space:]]*#' \
+    | grep -oE '^    [a-z][a-z0-9|-]*\)' | tr -d ' )' | tr '|' '\n')
+FREE_VERBS=" build compose-file vm-fetch vm-up vm-shot vm-ssh vm-bootstrap vm-down "
+LOCKING=" $(in_sandbox "for v in $(paste -sd' ' <<< "$VERBS"); do locks_box \"\$v\" && printf '%s ' \"\$v\"; done") "
+UNFILED="" WRONGLY=""
+for v in $VERBS; do
+    if [[ "$FREE_VERBS" == *" $v "* ]]; then
+        [[ "$LOCKING" == *" $v "* ]] && WRONGLY+="$v "
+    elif [[ "$LOCKING" != *" $v "* ]]; then
+        UNFILED+="$v "
+    fi
+done
+check "every verb that changes or reads a box takes its lock, and build, compose-file and the VM's take none" \
+    "52||" "$(grep -c . <<< "$VERBS")|${UNFILED% }|${WRONGLY% }"
+
+if command -v flock >/dev/null 2>&1; then
+    # Held by another run until this block lets it go: a verb that touches no
+    # box goes on, and so does the run a lock was taken for. One that waited
+    # would wait out its timeout, 124. Each one's own output is held, not its
+    # status: vm-down with no VM exits 1 of its own.
+    held_until "$WORK/lock.release"
+    OUT="" WAITED=""
+    for v in "compose-file rootless" vm-down ""; do
+        vrc=0
+        # shellcheck disable=SC2086 # a verb and its argument, or none
+        OUT+=$(SANDBOX_DRI_DIR="$WORK/nodri" timeout 10 env -u SANDBOX_LOCKED "${LOCK_ENV[@]}" bash "$SANDBOX" $v 2>&1)$'\n' || vrc=$?
+        (( vrc == 124 )) && WAITED+="${v:-usage} "
+    done
+    : > "$WORK/lock.log"
+    OUT2=$(SANDBOX_LOCKED="$L" timeout 10 env "${LOCK_ENV[@]}" bash "$SANDBOX" status 2>&1); rc2=$?
+    : > "$WORK/lock.release"
+    wait "$HOLDER"
+    check "while another run holds the lock, compose-file, the VM's verbs and the usage take none and go on" "|0|1|1" \
+        "${WAITED% }|$(grep -c 'waiting for another run' <<< "$OUT")|$(grep -cx 'services:' <<< "$OUT")|$(grep -c '^A sandbox that runs the desktop of a JayOS checkout' <<< "$OUT")"
+    check "  and so does the run the lock was taken for, SANDBOX_LOCKED naming it, which does not take it again" "0|0|1" \
+        "$rc2|$(grep -c 'waiting for another run' <<< "$OUT2")|$(grep -c 'sandbox-session status$' "$WORK/lock.log")"
+
+    # A run on the box under that hold, let go once the run says it waits, or
+    # ten seconds on: the stand-in Podman says whether it was asked before
+    # the hold ended or after.
+    : > "$WORK/lock.log"
+    held_until "$WORK/lock.release2"
+    LOCK_MARK="$WORK/lock.release2" lock_run status > "$WORK/lock.out2" 2>&1 &
+    RUN=$!
+    for _ in $(seq 200); do
+        grep -q 'waiting for another run' "$WORK/lock.out2" && break
+        sleep 0.05
+    done
+    : > "$WORK/lock.release2"
+    wait "$RUN"; rc=$?
+    wait "$HOLDER"
+    OUT=$(cat "$WORK/lock.out2")
+    check "  while a verb on the box waits, says so, and runs once that run has ended" "0|1|0|1" \
+        "$rc|$(grep -cxF "sandbox: waiting for another run on jayos-sandbox to end (its lock is $L)" <<< "$OUT")|$(grep -cx before "$WORK/lock.log")|$(grep -c 'sandbox-session status$' "$WORK/lock.log")"
+
+    : > "$WORK/lock.pids"
+    LOCK_LINGER="$WORK/lock.pids" lock_run status >/dev/null 2>&1
+    flock -n "$L" true; FREE=$?
+    LINGERING=$(grep -c . "$WORK/lock.pids")
+    xargs kill < "$WORK/lock.pids" 2>/dev/null
+    check "  and what a run leaves running holds no lock once the run has ended" "0|1" "$FREE|$(( LINGERING > 0 ))"
+
+    : > "$WORK/lock.log"
+    OUT=$(timeout 10 flock -o "$L" env -u SANDBOX_LOCKED "${LOCK_ENV[@]}" bash "$SANDBOX" status 2>&1); rc=$?
+    check "  and a run its caller started under flock -o on the same file goes on under the caller's hold" "0|0|1" \
+        "$rc|$(grep -c 'waiting for another run' <<< "$OUT")|$(grep -c 'sandbox-session status$' "$WORK/lock.log")"
+else
+    skip "the lock's waiting, and what holds it, not exercised: no flock here"
+fi
 
 # ── 3. the session: its mode, its verdicts ───────────────────────────────────
 step "the session says which desktop it runs, and judges what it draws"
@@ -1168,6 +1341,18 @@ check "suites runs each and says its status and tally, and an unknown name is sa
 st suites good unrun >/dev/null; R1=$?; st suites good >/dev/null; R2=$?
 check "  0 when every one passed, 2 when one could not run and none failed, and each log kept" "2|0|1" \
     "$R1|$R2|$(grep -c '3 passed' "$WORK/sts/suites/good.log")"
+# --summary: a suite that skipped a case, and one that stopped before its tally.
+printf '#!/bin/bash\necho "  skip the drawn cases not exercised: no X server"\necho "  2 passed, 1 not exercised"\n' > "$WORK/st/tools/test-partial.sh"
+printf '#!/bin/bash\necho "  ok   one"\necho "  fail two"\necho "line 9: lua: command not found"\nexit 1\n' > "$WORK/st/tools/test-crash.sh"
+OUT=$(st suites --summary good unrun broken partial crash nope); rc=$?
+check "suites --summary: each one's status and the last line saying what it found, or its last line, then a count" \
+    "1|good 0 3 passed|unrun 2 nothing to examine|broken 1 1 passed, 1 failed|partial 0 2 passed, 1 not exercised|crash 1 fail two|nope no suite tools/test-nope.sh|6 suites: 2 passed, 3 failed (broken crash nope), 1 could not run (unrun); logs in $WORK/sts/suites" \
+    "$rc|$(sed -E 's/ +/ /g; s/ $//' <<< "$OUT" | paste -sd'|')"
+OUT=$(st suites --summary good unrun); R1=$?; OUT+="|$(st suites --summary good)"; R2=$?
+st suites --summary >/dev/null 2>&1; R3=$?
+check "  with the suites' own statuses, the count saying which could not run, and a usage with no names" \
+    "2|0|1|2 suites: 1 passed, 0 failed, 1 could not run (unrun); logs in $WORK/sts/suites|1 suite: 1 passed, 0 failed, 0 could not run; logs in $WORK/sts/suites" \
+    "$R1|$R2|$R3|$(grep -E '^[0-9]+ suites?: ' <<< "${OUT//|/$'\n'}" | paste -sd'|')"
 mkdir -p "$WORK/mt/tools" "$WORK/mt/rust" "$WORK/mt/ts"
 printf 'colour = "green"\nsize = 4\n' > "$WORK/mt/thing.conf"
 printf '#!/bin/bash\ngrep -q "^colour = \\"green\\"$" thing.conf\n' > "$WORK/mt/tools/test-thing.sh"
@@ -2936,6 +3121,24 @@ step "tools/check.sh runs this suite"
 REG=$(grep -vE '^[[:space:]]*#' "$ROOT/tools/check.sh" 2>/dev/null)
 check "tools/check.sh runs every suite under tests/, this one among them" "1|1" \
     "$(grep -cxF 'suites=("$ROOT"/tests/test-*.sh)' <<< "$REG")|$(grep -cxF '    run "${suite#"$ROOT"/}" bash "$suite"' <<< "$REG")"
+
+# ── 8. no engine but a stand-in ─────────────────────────────────────────────
+step "no check reaches a real engine, and the suite will not start where one could"
+check "no run here asked the suite's own stand-in Podman, which refuses everything: each had one of its own" "" \
+    "$(paste -sd'|' "$WORK/guard.log")"
+check "  and a run given no cache keeps it, and the box's lock, under the suite's directory, whatever its caller named" \
+    "$WORK/cache.default|$WORK/cache.default/jayos-sandbox.lock" "$(in_sandbox 'printf "%s|%s\n" "$CACHE" "$LOCK"')"
+# A podman before the suite's own, as a function carried in from the caller's
+# environment is, and the suite refuses to start: 2, saying which podman it
+# found, and that podman never asked. Bounded, since a suite that started
+# would run whole under it.
+: > "$WORK/fn-podman.log"
+OUT=$(podman() { printf '%s\n' "$*" >> "$PODMAN_FN_LOG"; }
+    export -f podman
+    PODMAN_FN_LOG="$WORK/fn-podman.log" timeout 60 bash "$ROOT/tests/test-sandbox.sh" 2>&1); rc=$?
+check "  and a podman found before that stand-in, as a function carried in, stops the suite before any check: 2, saying so, and that podman never asked" \
+    "2|1|0|0" \
+    "$rc|$(grep -cxF "podman is podman, not the suite's own stand-in: a check could reach a real engine, so nothing here runs" <<< "$OUT")|$(sed 's/\x1b\[[0-9;]*m//g' <<< "$OUT" | grep -cE '^  (ok|fail) ')|$(grep -c . "$WORK/fn-podman.log")"
 
 echo
 SKIPPED=""

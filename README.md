@@ -65,7 +65,8 @@ On the host:
 
 - **Podman**, rootless or rootful, with **bash**, **GNU tar** and
   **coreutils**, with which `sandbox/` is packed for the box and its digest
-  taken.
+  taken, and **util-linux**'s `flock`, which keeps two runs on one box
+  apart: a verb that changes or reads a box waits its turn, and says so.
 - **git**, for `sync` and `fullrun`.
 - **podman-compose**, which `podman compose` runs, for `compose` and
   `compose-file`.

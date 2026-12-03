@@ -15,7 +15,12 @@
 #   sandbox.sh verify [--trace [pattern]]
 #                                   Hyprland --verify-config on the installed
 #                                   Lua; --trace says each hl.* call it made
-#   sandbox.sh suites <name>...     tools/test-<name>.sh each, in the box
+#   sandbox.sh suites [--summary] <name>...
+#                                   tools/test-<name>.sh each, in the box;
+#                                   --summary says each one's status and the
+#                                   last line saying what it found, then a
+#                                   count of those that passed, failed and
+#                                   could not run
 #   sandbox.sh mutate <suite> <mutations.json>
 #                                   the suite over a copy of the tree, as it
 #                                   is and then once per mutation
@@ -160,7 +165,10 @@
 # rust/target), SANDBOX_AUDIO=0 (no sound server in the session),
 # SANDBOX_SIZE (the output's size at up, 1920x1080 by default),
 # SANDBOX_STANDINS=0 (the shell started without the network stand-ins),
-# SANDBOX_VM_MEMORY, SANDBOX_VM_CPUS, SANDBOX_VM_CPU.
+# SANDBOX_VM_MEMORY, SANDBOX_VM_CPUS, SANDBOX_VM_CPU, SANDBOX_LOCK (the file
+# that keeps two runs on one box apart, <name>.lock in the cache by default:
+# every verb that changes or reads the box's tree or session takes it, and
+# waits its turn).
 
 set -uo pipefail
 
@@ -1535,6 +1543,81 @@ vm_down() {
     echo "powered off; its writes are gone with it (-snapshot)"
 }
 
+# ── one run on a box at a time ──────────────────────────────────────────────
+#
+# Two runs on one box interleave: a sync rewrites the tree under an exec
+# reading it, a restart takes the shell away from a shot, and each run's
+# results are then partly the other's. So every verb that changes or reads
+# the box's tree or session takes the box's lock first and, where another run
+# holds it, says so and waits its turn. The lock is the box's own file under
+# the cache, and SANDBOX_LOCK names another, such as one a caller's runs
+# already share.
+#
+# The lock is held by this script and by nothing the run starts: the verb
+# runs as a child with the lock's descriptor closed, as `flock -o` runs a
+# command, since a session up leaves running, or a podman process an exec
+# leaves behind, would otherwise keep an inherited lock for as long as it
+# lived. That child, SANDBOX_LOCKED naming the lock it runs under, does not
+# take it again.
+LOCK="${SANDBOX_LOCK:-$CACHE/$NAME.lock}"
+
+# The verbs that change or read a box's tree or session. build makes an
+# image, compose-file prints a file and the vm verbs drive the VM, none of
+# which a box run disturbs: tests/test-sandbox.sh files every verb of the
+# dispatch below as one or the other.
+locks_box() { # locks_box <verb>
+    case "$1" in
+        create|install|check|verify|suites|probe|mutate|gate|sync|fullrun|backdrop) return 0 ;;
+        up|restart|down|deploy|network|pad|posture|game|cpu|monitors|status|logs) return 0 ;;
+        accept|doctor|audio|pointer|size|startup|renders|packages|scene|frames) return 0 ;;
+        open|list|hyprctl|shot|pages|surfaces|walk|exec|package|compose|destroy) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# The pids that hold a flock(2) lock on a file, read from /proc/locks, which
+# names the file by its device and inode. A waiter's line, marked ->, has a
+# field more, and is left out.
+lock_holders() { # lock_holders <file>
+    local maj min ino
+    read -r maj min ino < <(stat -L -c '%Hd %Ld %i' -- "$1" 2>/dev/null) || return 1
+    [[ -n "$ino" && -r /proc/locks ]] || return 1
+    awk -v key="$(printf '%02x:%02x:%s' "$maj" "$min" "$ino")" '$2 == "FLOCK" && $6 == key { print $5 }' /proc/locks
+}
+
+# Whether the lock is held by this run's own caller: a command that started
+# sandbox.sh under `flock -o` on the same file, as callers serialised their
+# runs before the script took the lock itself. Waiting on it would be waiting
+# on itself, for ever.
+held_above() { # held_above <file>
+    local holders p=$$
+    holders=" $(lock_holders "$1" | paste -sd' ') "
+    while [[ "$p" =~ ^[1-9][0-9]*$ ]]; do
+        [[ "$holders" == *" $p "* ]] && return 0
+        p=$(awk '/^PPid:/ { print $2 }' "/proc/$p/status" 2>/dev/null)
+    done
+    return 1
+}
+
+# The verb run under the box's lock, as a child that does not hold it, with
+# this script's status the verb's. Returns only where the caller holds the
+# lock already, for the verb to run here under that hold.
+take_lock() { # take_lock <verb> <args...>
+    command -v flock >/dev/null 2>&1 || die "no flock, which keeps two runs on $NAME apart (util-linux)"
+    mkdir -p -- "$(dirname -- "$LOCK")" || die "no directory for the lock $LOCK"
+    exec 9>>"$LOCK" || die "could not open the lock $LOCK"
+    if ! flock -n 9; then
+        if held_above "$LOCK"; then
+            exec 9>&-
+            return 0
+        fi
+        echo "sandbox: waiting for another run on $NAME to end (its lock is $LOCK)" >&2
+        flock 9 || die "could not take the lock $LOCK"
+    fi
+    SANDBOX_LOCKED="$LOCK" "$BASH" "$(realpath -- "${BASH_SOURCE[0]}")" "$@" 9>&-
+    exit $?
+}
+
 [[ "${SANDBOX_LIB:-0}" == 1 ]] && return 0 2>/dev/null
 
 # have_podman says why SANDBOX_ENGINE is gone; one still set is said.
@@ -1542,6 +1625,9 @@ vm_down() {
     || die "SANDBOX_ENGINE=$SANDBOX_ENGINE: the sandbox runs on Podman alone since 2026-11-21, so unset it"
 
 verb="${1:-}"; shift || true
+if locks_box "$verb" && [[ "${SANDBOX_LOCKED:-}" != "$LOCK" ]]; then
+    take_lock "$verb" "$@"
+fi
 case "$verb" in
     build) build ;;
     create) create ;;
