@@ -346,8 +346,11 @@ same singletons typed `QObject`, 16 `PanelWindow` called uncreatable, and 10
 ## Tier 2: the VM — built, and reached as far as the login prompt
 
 The image is a vendored asset: `sandbox/vm/PROVENANCE.md` pins
-`Arch-Linux-x86_64-cloudimg-20261101.620452.qcow2` by its URL and sha256, and
-`vm-fetch` refuses any other bytes. `.gitignore` keeps a stray `*.qcow2` out.
+`Arch-Linux-x86_64-cloudimg-20261201.633489.qcow2` by its URL and sha256,
+since 2026-12-03, and `vm-fetch` refuses any other bytes. `.gitignore` keeps
+a stray `*.qcow2` out. `vm-fetch` has not fetched that release, nor has the
+VM booted it: what is below ran on the one pinned before it,
+`20261101.620452`.
 
 - **The machine:** QEMU, with `-snapshot`, `-display none`, `virtio-vga`, a
   QMP socket and UEFI where OVMF is installed.

@@ -2411,7 +2411,13 @@ check "  and names /src as the JayOS checkout before anything there reads one" "
 # The CRT harness's headers and libraries, which the image carries.
 PKGS_NOW=$(bash "$PACKAGES")
 check "the image carries the EGL and GLES headers tools/test-crt.sh builds its harness against, and Mesa to draw with" "1|1|1" \
-    "$(grep -cx libglvnd <<< "$PKGS_NOW")|$(grep -cx mesa <<< "$PKGS_NOW")|$(grep -cx 'ARG BASE=docker.io/library/archlinux:base-devel' "$CONTAINERFILE")"
+    "$(grep -cx libglvnd <<< "$PKGS_NOW")|$(grep -cx mesa <<< "$PKGS_NOW")|$(grep -cE '^ARG BASE=docker\.io/library/archlinux:base-devel@' "$CONTAINERFILE")"
+# The base by digest, the one sandbox/PROVENANCE.md records, and nothing in
+# the Containerfile builds on another.
+BASE_PROV="$ASSETS/PROVENANCE.md"
+base_field() { sed -nE "s/^\| $1 \| \`([^\`]+)\` \|$/\1/p" "$BASE_PROV" | head -1; }
+check "the image is built on Arch's base-devel by the digest sandbox/PROVENANCE.md records, and on nothing else" "1|1|1|2" \
+    "$(base_field image | grep -cx 'docker\.io/library/archlinux:base-devel')|$(base_field digest | grep -cxE 'sha256:[0-9a-f]{64}')|$(grep -cxF "ARG BASE=$(base_field image)@$(base_field digest)" "$CONTAINERFILE")|$(grep -cE '^(ARG BASE|FROM)\b' "$CONTAINERFILE")"
 
 # The backdrop, against a stand-in Quickshell that loads as the real one says
 # it does, and a grim that writes down what was under the shell when it ran.

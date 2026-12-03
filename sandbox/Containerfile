@@ -8,7 +8,13 @@
 # makepkg or build user is needed (bootstrap.d/80-desktop.sh says why that
 # matters).
 
-ARG BASE=docker.io/library/archlinux:base-devel
+# By digest, so a build takes the bytes sandbox/PROVENANCE.md records or
+# fails, rather than whatever the tag names on the day it runs: the tag
+# moves with each image Arch publishes, so two builds a week apart would
+# start from two different installs, and a difference between two boxes
+# could be the base's. The tag stays beside it for a reader; the digest is
+# what is pulled.
+ARG BASE=docker.io/library/archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
 FROM ${BASE}
 
 # The package list is sandbox/packages.sh's, read from the JayOS checkout's

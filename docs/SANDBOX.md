@@ -10,7 +10,7 @@ It has two tiers:
 | | the container | the VM |
 |---|---|---|
 | runs | `install.sh`, the compositors, the shell | `bootstrap.sh`, against a real kernel, systemd and `/boot` |
-| from | `archlinux:base-devel`, with the installers' own package lists | Arch's cloud image, pinned by `sandbox/vm/PROVENANCE.md` |
+| from | `archlinux:base-devel`, pinned by digest in `sandbox/PROVENANCE.md`, with the installers' own package lists | Arch's cloud image, pinned by `sandbox/vm/PROVENANCE.md` |
 | lasts | until `destroy`; `rust/target` and `node_modules` in volumes | one boot: every write is discarded (`-snapshot`) |
 | you see | `grim` inside, copied out | QMP's `screendump`, from outside the guest |
 
@@ -970,8 +970,12 @@ passed on:
   user network's address for the host. `vm-bootstrap` exports it.
 - `SANDBOX_BASE` names the image to build on. docker.io refuses an
   unauthenticated pull from a shared address once its rate limit is spent
-  (`toomanyrequests`, met on 2026-11-16), and
-  `mirror.gcr.io/library/archlinux:base-devel` serves the same official image.
+  (`toomanyrequests`, met on 2026-11-16, and again on 2026-12-03 while its
+  digest was read), and `mirror.gcr.io/library/archlinux:base-devel` serves
+  the same official image. The Containerfile's own base is pinned by digest,
+  since 2026-12-03, and a digest names bytes rather than a registry: give the
+  mirror the same one, `@sha256:...` from `sandbox/PROVENANCE.md`, for the
+  same base, or none for whatever it holds.
 
 ## The checks
 
@@ -1117,6 +1121,8 @@ And, since 2026-12-03, when the sandbox moved to a repository of its own:
 - `suites --summary`: each suite's status and the last line saying what it
   found, a suite that stopped before its tally and one that could not run
   among them, the line that counts them, and the list's status.
+- The image's base: `archlinux:base-devel` by the digest
+  `sandbox/PROVENANCE.md` records, and no other `FROM`.
 - The box's own packages, `BOX_ONLY`: after the checkout's list, each once
   and labelled as this repository's, and the checkout's where it names one
   too; in `box_harness`, so the gate's rules know them; every skip they

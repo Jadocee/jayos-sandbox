@@ -10,18 +10,26 @@ keeps a stray copy out.
 
 | field | value |
 |---|---|
-| file | `Arch-Linux-x86_64-cloudimg-20261101.620452.qcow2` |
-| url | `https://geo.mirror.pkgbuild.com/images/v20261101.620452/Arch-Linux-x86_64-cloudimg-20261101.620452.qcow2` |
-| sha256 | `794eb4889b39e1f0ed7d5ae998b2a1ed2137db8cf8c3476cf2962c7437ecb003` |
-| size | `576697856` |
+| file | `Arch-Linux-x86_64-cloudimg-20261201.633489.qcow2` |
+| url | `https://geo.mirror.pkgbuild.com/images/v20261201.633489/Arch-Linux-x86_64-cloudimg-20261201.633489.qcow2` |
+| sha256 | `5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361` |
+| size | `570939392` |
 
 Arch's official cloud image, built by arch-boxes, with cloud-init installed and
-a UEFI boot path as well as BIOS. The hash is the one the mirror publishes
-beside the image (`.SHA256`), read on 2026-11-03, and the download was checked
-against it here that day. The mirror also publishes a GPG signature (`.sig`);
-it is not checked, since checking it needs the arch-boxes signing key in a
-keyring this tree does not ship, and the pinned hash already fixes the bytes.
+a UEFI boot path as well as BIOS. The release is the newest the mirror's
+`images/` listed on 2026-12-03. The hash is the one the mirror publishes
+beside the image (`.SHA256`), and the size the one its listing gave for the
+file, both read that day; the image itself was not downloaded for this
+record, and no `sandbox.sh vm-fetch` has stored and checked it yet.
+JayOS's own record of the same pin, made that day in its
+`tools/sandbox/vm/PROVENANCE.md` before the VM tier moved here, says the
+image was streamed through `sha256sum` there and matched this hash at this
+size. The release pinned before, `20261101.620452`, is the one `vm-fetch`
+downloaded and checked, and the VM booted, on 2026-11-03 (`docs/PLAN.md`).
+The mirror also publishes a GPG signature (`.sig`); it is not checked, since
+checking it needs the arch-boxes signing key in a keyring this repository
+does not ship, and the pinned hash already fixes the bytes.
 
-To move to a newer image: read the new version's `.SHA256` from
-`https://geo.mirror.pkgbuild.com/images/`, change the three rows above, and
+To move to a newer image: read the new version's `.SHA256` and size from
+`https://geo.mirror.pkgbuild.com/images/`, change the four rows above, and
 run `sandbox.sh vm-fetch`.
