@@ -60,8 +60,9 @@ BOX_ONLY=(cava typst tinymist fwupd udisks2 usbguard imagemagick)
 
 # Left out, though a suite skips for want of each:
 #   umockdev      for tools/test-usbguard.sh's live run, whose daemon has no
-#                 umockdev backend in Arch's build, so the run failed 6 with
-#                 it. Without it the live run says so and skips.
+#                 umockdev backend in Arch's build: with it the run failed 6
+#                 cases until JayOS's 86bc6d17, and since then skips as it
+#                 does without it, in words no rule here calls the box's.
 #   xdg-desktop-portal-kde
 #                 which depends on plasma-workspace, KDE's desktop and a
 #                 hundred packages more, for one case that reads a unit's
