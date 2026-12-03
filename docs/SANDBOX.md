@@ -791,13 +791,20 @@ which mesa brings, is named for the EGL and GLES headers
 `tools/test-crt.sh` builds its harness against. And, since 2026-11-23,
 **python-yaml, qt6-shadertools, dash, archinstall, swtpm, mpv and
 xorg-server-xvfb**, for cases the box's full check said were not exercised
-for want of each: the JayOS checkout's `tools/ci/packages.sh` says which,
-and `sandbox/packages.sh` why imagemagick and usbguard are not among them.
+for want of each: the JayOS checkout's `tools/ci/packages.sh` says which.
 And, since 2026-11-27, **firefox**, which `tools/test-browser-live.sh`
 starts headless over the two browser policies and the `user.js` block. And,
 since 2026-12-01, **fish, fzf, zoxide and eza**, for the cases that start a
-fish (above). Each takes effect at the next `build`, or in a box `packages
-install` is run in.
+fish (above). And, since 2026-12-03, the box's own beside that list,
+`BOX_ONLY` in `sandbox/packages.sh`: **cava, typst, tinymist, fwupd, udisks2
+and usbguard**, for the cases the box's full check said were not exercised
+for want of each, which CI's container goes without. `sandbox/packages.sh`
+says what each is for, and why imagemagick, umockdev,
+xdg-desktop-portal-kde, podman and the Bibata cursor are left out though a
+suite skips for want of each: imagemagick turns a skip into a failure, an
+open finding of JayOS's, and the AUR alone has the cursor. Each takes effect
+at the next `build`, or in a box `packages install` is run in, and until
+then `up` says what the image lacks.
 
 **A box that does not answer** is mended where it can be, and said where it
 cannot. Podman's record of a container can outlive its processes, as a
@@ -1110,6 +1117,11 @@ And, since 2026-12-03, when the sandbox moved to a repository of its own:
 - `suites --summary`: each suite's status and the last line saying what it
   found, a suite that stopped before its tally and one that could not run
   among them, the line that counts them, and the list's status.
+- The box's own packages, `BOX_ONLY`: after the checkout's list, each once
+  and labelled as this repository's, and the checkout's where it names one
+  too; in `box_harness`, so the gate's rules know them; every skip they
+  answer and line they move one the baseline holds; and the baseline's own
+  lines, logged again as a box with them prints them, each the box's.
 - No engine but its own stand-ins: a Podman that refuses everything stands
   first on `PATH` for the whole run, so a check whose own stand-in is
   missing fails rather than reaching a real one, and none does; the suite

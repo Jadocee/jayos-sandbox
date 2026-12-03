@@ -13,7 +13,8 @@ It moved here from JayOS's `tools/sandbox.sh` and `tools/sandbox/` on
 it was there, the box still mounts the tree at `/src`, and a box made before
 the move keeps working (below). JayOS's CI needs nothing here: the package
 list its container and this image share stays in JayOS, as
-`tools/ci/packages.sh`, and the image is built from it.
+`tools/ci/packages.sh`, and the image is built from it and a few packages
+of its own.
 
 ## What is here
 
@@ -23,7 +24,7 @@ list its container and this image share stays in JayOS, as
 | `sandbox/Containerfile` | The image: `archlinux:base-devel`, the JayOS checkout's package list, and a copy of `sandbox/`. |
 | `sandbox/session.sh` | The session in the box, run as `sandbox-session`: sway headless, Hyprland nested where it can be, a sound server, the shell, and every verb that drives them. |
 | `sandbox/gate.sh` | CI's gate job for a commit, run in the box as a fresh `ci`, and `--sort` for the differences in its logs. |
-| `sandbox/packages.sh` | The image's package list, which is the JayOS checkout's, and the rules by which the gate calls a line the box's own. |
+| `sandbox/packages.sh` | The image's package list: the JayOS checkout's, then a few of the box's own, and the rules by which the gate calls a line the box's own. |
 | `sandbox/jayos.sh` | The rule that finds the JayOS checkout (below). |
 | `sandbox/standins/` | Programs that answer in place of helpers a box has no hardware for: Wi-Fi, Ethernet, Bluetooth, pads, the CPU, the monitors and suspended games. |
 | `sandbox/network/`, `pads/`, `cpu/`, `monitors/`, `games/` | The states those stand-ins answer from, each chosen by a verb. |

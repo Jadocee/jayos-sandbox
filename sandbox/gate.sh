@@ -44,11 +44,11 @@ source "$HERE/jayos.sh"
 # change moved hid among them. These are that list, each with its reason:
 #
 #   - The optional programs install.sh finds missing: the image carries some
-#     that CI's container does not, wtype first (the package list's HARNESS,
-#     sandbox/packages.sh's box_harness). A pair, one line gone and one new,
-#     is the box's when every
+#     that CI's container does not, wtype first (the package list's HARNESS
+#     and this repository's BOX_ONLY, which sandbox/packages.sh's box_harness
+#     names). A pair, one line gone and one new, is the box's when every
 #     name only CI's line has is one install.d/10-files.sh maps to a package
-#     HARNESS installs, and the box's line has no name CI's lacks.
+#     box_harness names, and the box's line has no name CI's lacks.
 #   - The packages install.sh would install, and the checks that could not
 #     run: counts that move with the image's packages and the host's user
 #     namespaces. A pair whose lines differ in the count alone is the box's,
@@ -77,11 +77,11 @@ source "$HERE/jayos.sh"
 #   - A root install put off, "installing <packages> needs root, ...", that
 #     names fewer packages in the box: the terminal's tools, four of which
 #     the image installs. A pair, one line gone and one new, is the box's
-#     when the box's names are CI's, in CI's order, less some that HARNESS
-#     installs, and the rest of the two lines is the same. Read word for word
-#     rather than as one pattern in HARNESS_MOVES, so a tool the step gains
-#     moves both lines alike and the pair still holds, and the box's line
-#     with a package CI's does not name is the change's.
+#     when the box's names are CI's, in CI's order, less some that
+#     box_harness names, and the rest of the two lines is the same. Read word
+#     for word rather than as one pattern in HARNESS_MOVES, so a tool the
+#     step gains moves both lines alike and the pair still holds, and the
+#     box's line with a package CI's does not name is the change's.
 #
 # Everything else is the change's: a `fail`, an `ok` new or gone, any other
 # skip, an exit status.
@@ -162,7 +162,7 @@ sort_differences() {
         function deferred_list(l) { sub(/^[a-z][a-z0-9-]*: note installing /, "", l); sub(/ needs root, .*$/, "", l); return l }
         function deferred_tail(l) { return substr(l, index(l, " needs root, ")) }
         # The box'"'"'s line b and CI'"'"'s c: b'"'"'s packages are c'"'"'s in c'"'"'s order,
-        # less some HARNESS installs. Those, or "" where the pair is not the
+        # less some box_harness names. Those, or "" where the pair is not the
         # box'"'"'s.
         function deferred_pair(b, c,   bw, cw, nb, nc, i, j, extra) {
             if (label(b) != label(c) || deferred_tail(b) != deferred_tail(c)) return ""

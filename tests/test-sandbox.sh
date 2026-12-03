@@ -158,6 +158,17 @@ LIST_REL=tools/ci/packages.sh
 [[ -f "$SRC/$LIST_REL" ]] || LIST_REL=tools/sandbox/packages.sh
 LIST="$SRC/$LIST_REL"
 
+# Then the box's own, BOX_ONLY: each one the checkout's list lacks, after it,
+# in BOX_ONLY's order and labelled as this repository's.
+CI_GOT=$(bash "$LIST")
+BOX_ONLY_NOW=$(source "$PACKAGES"; printf '%s\n' "${BOX_ONLY[@]}")
+BOX_ONLY_NEW=$(grep -vxF -f <(printf '%s\n' "$CI_GOT") <<< "$BOX_ONLY_NOW")
+check "then the box's own, BOX_ONLY, that the checkout's list lacks, after it, each labelled as this repository's" \
+    "$(printf '%s\n' "$CI_GOT" "$BOX_ONLY_NEW")|$(grep -c . <<< "$BOX_ONLY_NEW")" \
+    "$GOT|$(grep -c $'\tsandbox/packages.sh BOX_ONLY$' <<< "$SOURCES")"
+check "  cava, typst, tinymist, fwupd, udisks2 and usbguard among them, and not imagemagick, umockdev, xdg-desktop-portal-kde or podman" \
+    "6|0" "$(grep -cxE 'cava|typst|tinymist|fwupd|udisks2|usbguard' <<< "$GOT")|$(grep -cxE 'imagemagick|umockdev|xdg-desktop-portal-kde|podman|podman-compose' <<< "$GOT")"
+
 # A package the desktop stage gains is in the next image, with nothing else
 # edited: the point of reading the list rather than writing it.
 FAKE="$WORK/tree"
@@ -178,8 +189,15 @@ check "and a package two sources name, CORE's jq there, once" "1" \
 # The harness the gate calls the box's own is the list's HARNESS, read from
 # the array: a name it gains is the box's with nothing here edited.
 sed -i 's/^    fish fzf zoxide eza)$/    fish fzf zoxide eza harness-sandbox-canary)/' "$FAKE/$LIST_REL"
-check "box_harness is the checkout's HARNESS, and a name HARNESS gains is in it with no other edit" "$(source "$LIST"; printf '%s\n' "${HARNESS[@]}")|1|1" \
+HARNESS_WORDS=$(source "$LIST"; printf '%s\n' "${HARNESS[@]}")
+check "box_harness is the checkout's HARNESS and then BOX_ONLY, and a name HARNESS gains is in it with no other edit" \
+    "$(printf '%s\n' "$HARNESS_WORDS"; grep -vxF -f <(printf '%s\n' "$HARNESS_WORDS") <<< "$BOX_ONLY_NOW")|1|1" \
     "$(source "$PACKAGES"; box_harness)|$(grep -c ' harness-sandbox-canary)$' "$FAKE/$LIST_REL")|$(JAYOS_TREE="$FAKE" bash -c 'source "$1"; box_harness' _ "$PACKAGES" | grep -cx harness-sandbox-canary)"
+# A name BOX_ONLY shares with the checkout's list is the checkout's, once.
+sed -i 's/ harness-sandbox-canary)$/ harness-sandbox-canary cava)/' "$FAKE/$LIST_REL"
+FAKE_SOURCES=$(JAYOS_TREE="$FAKE" bash "$PACKAGES" --source)
+check "  and a name BOX_ONLY shares with the checkout's list is in each once, as the checkout's" "1|1|0|1" \
+    "$(grep -c ' harness-sandbox-canary cava)$' "$FAKE/$LIST_REL")|$(grep -c $'^cava\t' <<< "$FAKE_SOURCES")|$(grep -c $'^cava\tsandbox/packages.sh BOX_ONLY$' <<< "$FAKE_SOURCES")|$(JAYOS_TREE="$FAKE" bash -c 'source "$1"; box_harness' _ "$PACKAGES" | grep -cx cava)"
 
 # The list wherever the checkout keeps it: CI's name first, the name it had
 # before only where there is none, and neither a refusal that says so.
@@ -190,8 +208,9 @@ printf '#!/bin/sh\necho ci\n' > "$LISTS/both/tools/ci/packages.sh"
 printf '#!/bin/sh\necho old\n' > "$LISTS/both/tools/sandbox/packages.sh"
 printf '#!/bin/sh\necho old\n' > "$LISTS/old/tools/sandbox/packages.sh"
 OUT=$(JAYOS_TREE="$LISTS/none" bash "$PACKAGES" 2>&1); rc=$?
+# The checkout's list comes first, and BOX_ONLY after it.
 check "the list is the checkout's tools/ci/packages.sh, and its tools/sandbox/packages.sh only where it has none" "ci|old" \
-    "$(JAYOS_TREE="$LISTS/both" bash "$PACKAGES")|$(JAYOS_TREE="$LISTS/old" bash "$PACKAGES")"
+    "$(JAYOS_TREE="$LISTS/both" bash "$PACKAGES" | head -1)|$(JAYOS_TREE="$LISTS/old" bash "$PACKAGES" | head -1)"
 check "  and a checkout with neither is a 2, saying so" "2|1" \
     "$rc|$(grep -cxF "sandbox: $LISTS/none has no tools/ci/packages.sh to read the package list from" <<< "$OUT")"
 
@@ -2182,8 +2201,8 @@ while read -r pkg re; do
     [[ "$HARNESS_NOW" == *" $pkg "* ]] || NOT_HARNESS+="$pkg "
     grep -qE -- "$re" <<< "$BASE_SKIPS" || DEAD+="$pkg "
 done <<< "$ANSWERS"
-check "every package HARNESS_ANSWERS names is in HARNESS, and each answers a skip tools/ci/gate-baseline.txt holds" \
-    "13||" "$(grep -c . <<< "$ANSWERS")|$NOT_HARNESS|$DEAD"
+check "every package HARNESS_ANSWERS names is one box_harness names, and each answers a skip tools/ci/gate-baseline.txt holds" \
+    "18||" "$(grep -c . <<< "$ANSWERS")|$NOT_HARNESS|$DEAD"
 # The same of HARNESS_MOVES, whose first half is a line the baseline holds.
 MOVES=$(source "$PACKAGES"; printf '%s\n' "${HARNESS_MOVES[@]}")
 BASE_BODIES=$(sed -nE 's/^[a-z-]+: //p' "$SRC/tools/ci/gate-baseline.txt")
@@ -2194,8 +2213,8 @@ while read -r pkg rest; do
         DEAD+="$pkg "
     fi
 done <<< "$MOVES"
-check "every package HARNESS_MOVES names is in HARNESS, and the line each moves is one tools/ci/gate-baseline.txt holds" \
-    "1||" "$(grep -c . <<< "$MOVES")|$NOT_HARNESS|$DEAD"
+check "every package HARNESS_MOVES names is one box_harness names, and the line each moves is one tools/ci/gate-baseline.txt holds" \
+    "3||" "$(grep -c . <<< "$MOVES")|$NOT_HARNESS|$DEAD"
 # An answer is the box's only for a package the image installs: the same
 # answer, for a package HARNESS does not name, calls nothing the box's.
 G2="$WORK/g2"; mkdir -p "$G2"
@@ -2340,6 +2359,45 @@ OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G6"/{app
 check "and as the box with fish, fzf, zoxide and eza prints them, every line that moves is the box's own" \
     "1 1 1|5 1|0|1|2|2|2|5" \
     "$(cat "$G6/apply.moved")|$CHECK_MOVED|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, fzf, fish, eza installed in the box)' <<< "$OUT")|$(grep -cF '(fish, zoxide, fzf, eza installed in the box, so not put off)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((fish|fzf|zoxide|eza), which the image installs for the suites\)' <<< "$OUT")"
+# And with BOX_ONLY's too, as the box prints them once it has those six: the
+# skips five of them answer gone, the two lines usbguard and udisks2 move
+# moved, and cava and udisksctl gone from the optional programs missing and
+# from the count of packages to install. Each line here is one the box's
+# check printed without them.
+G7="$WORK/g7"; mkdir -p "$G7"
+cp "$G6/jayos-check.log" "$G7/"
+awk '
+    /^  note [0-9]+ optional missing: / {
+        line = $0; sub(/^.* optional missing: /, "", line); m = split(line, w, " "); kept = ""; gone = 0
+        for (i = 1; i <= m; i++) if (w[i] == "cava" || w[i] == "udisksctl") gone++; else kept = kept " " w[i]
+        printf "  note %d optional missing:%s\n", m - gone, kept; moved += (gone == 2); next
+    }
+    /^  note Install [0-9]+ package\(s\) from the repos / {
+        match($0, /[0-9]+/); c = substr($0, RSTART, RLENGTH); sub(/Install [0-9]+ /, "Install " (c - 2) " "); print; moved++; next
+    }
+    { print }
+    END { print moved + 0 > "/dev/stderr" }' "$G6/apply.log" > "$G7/apply.log" 2> "$G7/apply.moved"
+printf '         %s\n' \
+    "the config against a real cava not exercised: cava is not installed (it is optional; sudo pacman -S cava)" \
+    "the real typst's output not exercised: no typst on PATH" \
+    "the real tinymist's output not exercised: no tinymist on PATH" \
+    "a real fwupdmgr not exercised: fwupd is not installed here" \
+    "the comparison not exercised: usbguard-rule-parser is not installed (it comes with usbguard)" > "$G7/answered"
+awk -v answered="$G7/answered" '
+    BEGIN { while ((getline l < answered) > 0) drop[l] = 1 }
+    ($0 in drop) { dropped++; next }
+    $0 == "         the live run not exercised: usbguard is not installed" {
+        print "         the live run not exercised: umockdev-wrapper is not installed"; moved++; next
+    }
+    $0 == "         the udisks2 action cases not exercised: udisksctl is not installed here" {
+        print "         the udisks2 action cases not exercised: they would act on real hardware"; moved++; next
+    }
+    { print }
+    END { printf "%d %d\n", dropped, moved > "/dev/stderr" }' "$G6/check.log" > "$G7/check.log" 2> "$G7/check.moved"
+OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G7"/{apply,check,jayos-check}.log 2>&1 | sed -n '/^gate: the differences, sorted$/,$p'); rc=$?
+check "and as the box with BOX_ONLY's six too prints them, every line that moves is the box's own" \
+    "2|5 2|0|1|2|2|5|4" \
+    "$(cat "$G7/apply.moved")|$(cat "$G7/check.moved")|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, cava, fzf, udisksctl, fish, eza installed in the box)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((cava|typst|tinymist|fwupd|usbguard), which the image installs for the suites\)' <<< "$OUT")|$(grep -cE '\((usbguard|udisks2), which the image installs for the suites, moves the line\)' <<< "$OUT")"
 
 CODE_GATE=$(grep -vE '^[[:space:]]*#' "$GATE")
 check "the gate in the box runs the commit's compare and baseline, sorted by this repository's gate.sh, and exits as the sort does" "1|1" \

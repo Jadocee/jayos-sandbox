@@ -2,7 +2,7 @@
 #
 # The sandbox image's package list: CI's, which the JayOS checkout reads from
 # the files that install the real machine, read from there rather than written
-# out a second time here.
+# out a second time here, and then the box's own, BOX_ONLY (below).
 #
 #   packages.sh            every package, one per line
 #   packages.sh --source   each one with where it was read from
@@ -16,9 +16,9 @@
 # stage gains is in the next image, and tests/test-sandbox.sh holds the
 # reading to what those files say.
 #
-# What is the box's own stays here: the rules below, by which gate.sh calls a
-# line the box prints differently from CI because of a package the image
-# installs the box's own rather than the change's.
+# What is the box's own stays here: BOX_ONLY, and the rules below by which
+# gate.sh calls a line the box prints differently from CI because of a
+# package the image installs the box's own rather than the change's.
 #
 # An image built before a name joined the list lacks it, and nothing said so:
 # wtype joined after the image in use was built, and in every round since its
@@ -30,19 +30,45 @@ set -uo pipefail
 # shellcheck source=jayos.sh
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/jayos.sh"
 
-# Left out, though a suite skips for want of each. Two failed cases when
-# the image had them, which is a finding of its own (docs/REVIEW.md):
-#   imagemagick   tools/test-wallpaper.sh's JPEG cut inside its scan, which
-#                 ImageMagick 7.1.2 decodes without the error the case waits
-#                 for.
-#   usbguard      with umockdev, tools/test-usbguard.sh's live run, whose
-#                 daemon has no umockdev backend in Arch's build.
-# The rest for their size, or because the gate's lines would move with them:
-#   mise (158 MB), typst and tinymist (106 MB between them), and fwupd,
-#                 udisks2 and xdg-desktop-portal-kde, with the daemons and
-#                 the desktop they pull in.
-#   podman, which a container does not run, and the Bibata cursor, which is
-#                 the AUR's.
+# The box's own, beside the checkout's list: programs a JayOS suite runs
+# where they are installed and skips where not, which no installer installs
+# and CI's container goes without. They are here, not in the checkout's
+# HARNESS, because CI need not carry them; box_harness names them with
+# HARNESS, so gate.sh calls the lines they move the box's own as it does
+# HARNESS's.
+#   cava          tools/test-spectrum.sh hands its config to the real one,
+#                 fed from a fifo rather than anyone's sound.
+#   typst, tinymist
+#                 tools/test-typst.sh reads the real ones' output.
+#   fwupd         tools/test-firmware.sh reads the shape of a real
+#                 fwupdmgr's answer, which firmware.sh gives whatever its
+#                 daemon says.
+#   udisks2       which fwupd depends on, named so that gate.sh knows the
+#                 lines it moves: tools/test-storage.sh's action cases skip
+#                 with it too, since they would act on real hardware.
+#   usbguard      tools/test-usbguard.sh's comparison with the real
+#                 usbguard-rule-parser.
+BOX_ONLY=(cava typst tinymist fwupd udisks2 usbguard)
+
+# Left out, though a suite skips for want of each:
+#   imagemagick   tools/test-wallpaper.sh's thumbnail whose scan is cut
+#                 short and closed with an end marker, which ImageMagick
+#                 7.1.2 decodes without the error the case waits for: every
+#                 box run would fail there until JayOS mends the case, an
+#                 open finding its docs/REVIEW.md records.
+#   umockdev      for tools/test-usbguard.sh's live run, whose daemon has no
+#                 umockdev backend in Arch's build, so the run failed 6 with
+#                 it. Without it the live run says so and skips.
+#   xdg-desktop-portal-kde
+#                 which depends on plasma-workspace, KDE's desktop and a
+#                 hundred packages more, for one case that reads a unit's
+#                 name; with it the gate's note on the file picker would
+#                 move too, which no rule here calls the box's.
+#   podman, podman-compose
+#                 for this repository's own suite, which JayOS's check no
+#                 longer runs, and a Podman in the box would want privileges
+#                 its user does not have.
+#   the Bibata cursor, Bibata-Modern-Ice, which only the AUR packages.
 
 # The skips CI prints for want of a package the image installs for the
 # suites, which a box that has the package does not: `<package> <ERE over the
@@ -63,6 +89,11 @@ HARNESS_ANSWERS=(
     'fzf no fzf on PATH$'
     'zoxide no zoxide on PATH$'
     'eza no eza on PATH$'
+    'cava cava is not installed'
+    'typst no typst on PATH$'
+    'tinymist no tinymist on PATH$'
+    'fwupd fwupd is not installed here$'
+    'usbguard usbguard-rule-parser is not installed'
 )
 
 # And a line CI prints that a package the image installs turns into another,
@@ -74,8 +105,14 @@ HARNESS_ANSWERS=(
 #   firefox   install.d/50-integration.sh's Firefox policy step, which waits
 #             for a Firefox in CI and, with one here, defers its root write
 #             as every root step does with no terminal.
+#   usbguard  tools/test-usbguard.sh's live run, which skips for want of
+#             umockdev-wrapper once usbguard is installed.
+#   udisks2   tools/test-storage.sh's action cases, which skip since they
+#             would act on real hardware once udisksctl is installed.
 HARNESS_MOVES=(
     'firefox ^ok firefox not installed, so its policy waits for it$ => ^note installing /etc/firefox/policies/policies[.]json needs root'
+    'usbguard ^skip the live run not exercised: usbguard is not installed$ => ^skip the live run not exercised: umockdev-wrapper is not installed$'
+    'udisks2 ^skip the udisks2 action cases not exercised: udisksctl is not installed here$ => ^skip the udisks2 action cases not exercised: they would act on real hardware$'
 )
 
 # The checkout's list: tools/ci/packages.sh, or tools/sandbox/packages.sh in
@@ -95,25 +132,42 @@ ci_file() {
     return 2
 }
 
-# The list CI's container installs, as the checkout reads it from its
-# installers. Run rather than sourced, so that its names and these never
-# meet.
+# The list the image installs: CI's container's, as the checkout reads it
+# from its installers, run rather than sourced so that its names and these
+# never meet, and then each of BOX_ONLY it does not name already, labelled
+# as this file's.
 sandbox_packages() { # sandbox_packages [--source]
-    local file
+    local file list rc names p
     file=$(ci_file) || return 2
-    bash "$file" "$@"
+    list=$(bash "$file" "$@"); rc=$?
+    [[ -n "$list" ]] && printf '%s\n' "$list"
+    (( rc == 0 )) || return "$rc"
+    names=$(cut -f1 <<< "$list")
+    for p in "${BOX_ONLY[@]}"; do
+        grep -qxF -- "$p" <<< "$names" && continue
+        if [[ "${1:-}" == --source ]]; then
+            printf '%s\tsandbox/packages.sh BOX_ONLY\n' "$p"
+        else
+            printf '%s\n' "$p"
+        fi
+    done
 }
 
 # The packages the image installs for the suites rather than for the desktop:
 # the list's HARNESS, read from the array itself in a shell of its own, since
 # --source labels a name by the first file that names it and a harness name
-# the desktop stage gains would be labelled as the stage's. gate.sh calls a
-# line the box's own for a package here alone.
+# the desktop stage gains would be labelled as the stage's; and then each of
+# BOX_ONLY it does not name. gate.sh calls a line the box's own for a package
+# here alone.
 box_harness() {
-    local file
+    local file harness p
     file=$(ci_file) || return 2
     # shellcheck source=/dev/null
-    (source "$file" && printf '%s\n' "${HARNESS[@]}")
+    harness=$(source "$file" && printf '%s\n' "${HARNESS[@]}") || return
+    printf '%s\n' "$harness"
+    for p in "${BOX_ONLY[@]}"; do
+        grep -qxF -- "$p" <<< "$harness" || printf '%s\n' "$p"
+    done
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
