@@ -1,0 +1,41 @@
+[
+ {
+  "id": 0,
+  "name": "DP-1",
+  "description": "Samsung Electric Company Odyssey G95NC HNTW600001",
+  "make": "Samsung Electric Company",
+  "model": "Odyssey G95NC",
+  "serial": "",
+  "width": 5120,
+  "height": 1440,
+  "refreshRate": 119.97,
+  "x": 0,
+  "y": 0,
+  "activeWorkspace": {
+   "id": 1,
+   "name": "1"
+  },
+  "reserved": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "scale": 1.0,
+  "transform": 0,
+  "focused": true,
+  "dpmsStatus": true,
+  "vrr": false,
+  "disabled": false,
+  "currentFormat": "XRGB8888",
+  "availableModes": [
+   "5120x1440@119.97Hz",
+   "5120x1440@59.98Hz",
+   "3840x1080@239.76Hz",
+   "3840x1080@59.97Hz",
+   "2560x1440@119.97Hz",
+   "2560x1440@59.95Hz",
+   "1920x1080@60.00Hz"
+  ]
+ }
+]

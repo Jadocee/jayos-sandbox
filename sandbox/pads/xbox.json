@@ -1,0 +1,39 @@
+{
+ "count": 1,
+ "controllers": [
+  {
+   "name": "Xbox Wireless Controller",
+   "kind": "xbox",
+   "vendor": "Microsoft",
+   "vendorId": "045e",
+   "productId": "0b13",
+   "connection": "bluetooth",
+   "battery": {
+    "percent": 55,
+    "status": "Discharging",
+    "supply": "xpadneo-battery-1"
+   },
+   "node": "input31",
+   "isGamepad": true,
+   "driver": "xpadneo",
+   "driverModule": "hid_xpadneo"
+  }
+ ],
+ "primary": {
+  "name": "Xbox Wireless Controller",
+  "kind": "xbox",
+  "vendor": "Microsoft",
+  "vendorId": "045e",
+  "productId": "0b13",
+  "connection": "bluetooth",
+  "battery": {
+   "percent": 55,
+   "status": "Discharging",
+   "supply": "xpadneo-battery-1"
+  },
+  "node": "input31",
+  "isGamepad": true,
+  "driver": "xpadneo",
+  "driverModule": "hid_xpadneo"
+ }
+}

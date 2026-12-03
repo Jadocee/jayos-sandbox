@@ -1,0 +1,78 @@
+[
+ {
+  "id": 0,
+  "name": "DP-1",
+  "description": "Samsung Electric Company Odyssey G95NC HNTW600001",
+  "make": "Samsung Electric Company",
+  "model": "Odyssey G95NC",
+  "serial": "",
+  "width": 5120,
+  "height": 1440,
+  "refreshRate": 119.97,
+  "x": 0,
+  "y": 0,
+  "activeWorkspace": {
+   "id": 1,
+   "name": "1"
+  },
+  "reserved": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "scale": 1.0,
+  "transform": 0,
+  "focused": true,
+  "dpmsStatus": true,
+  "vrr": false,
+  "disabled": false,
+  "currentFormat": "XRGB8888",
+  "availableModes": [
+   "5120x1440@119.97Hz",
+   "5120x1440@59.98Hz",
+   "3840x1080@239.76Hz",
+   "3840x1080@59.97Hz",
+   "2560x1440@119.97Hz",
+   "2560x1440@59.95Hz",
+   "1920x1080@60.00Hz"
+  ]
+ },
+ {
+  "id": 1,
+  "name": "DP-2",
+  "description": "Dell Inc. AW2723DF 4R2T7G3",
+  "make": "Dell Inc.",
+  "model": "AW2723DF",
+  "serial": "",
+  "width": 2560,
+  "height": 1440,
+  "refreshRate": 164.8,
+  "x": 5120,
+  "y": 0,
+  "activeWorkspace": {
+   "id": 2,
+   "name": "2"
+  },
+  "reserved": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "scale": 1.0,
+  "transform": 0,
+  "focused": false,
+  "dpmsStatus": true,
+  "vrr": false,
+  "disabled": false,
+  "currentFormat": "XRGB8888",
+  "availableModes": [
+   "2560x1440@164.80Hz",
+   "2560x1440@143.97Hz",
+   "2560x1440@59.95Hz",
+   "1920x1080@60.00Hz",
+   "1280x720@60.00Hz"
+  ]
+ }
+]

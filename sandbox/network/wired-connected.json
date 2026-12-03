@@ -1,0 +1,16 @@
+{
+ "present": true,
+ "power": "on",
+ "device": "enp5s0",
+ "cable": true,
+ "connected": {
+  "id": "Wired connection 1",
+  "ssid": "Wired connection 1",
+  "name": "Wired connection 1",
+  "device": "enp5s0",
+  "ip": "192.168.1.34",
+  "speed": "1000 Mb/s",
+  "mac": "A8:A1:59:12:34:56",
+  "icon": "󰈀"
+ }
+}

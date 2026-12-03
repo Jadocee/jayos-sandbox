@@ -1,0 +1,8 @@
+{
+  "games": [
+    { "scope": "game-1086940.scope", "appid": "1086940", "state": "frozen", "pids": [6100], "ago": 190000 }
+  ],
+  "library": [
+    { "appid": "1086940", "name": "The Elder Scrolls V: Skyrim Special Edition – Anniversary Upgrade", "cover": ["#1d2630", "#8fa3b5"] }
+  ]
+}

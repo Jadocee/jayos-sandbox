@@ -1,0 +1,3 @@
+# The VM's image lives in ~/.cache/jayos-sandbox/vm/ and is never committed
+# (sandbox/vm/PROVENANCE.md): a stray copy stays out.
+*.qcow2

@@ -1,0 +1,8 @@
+{
+  "games": [
+    { "scope": "game-620.scope", "appid": "620", "state": "frozen", "pids": [4242, 4243], "ago": 2040 }
+  ],
+  "library": [
+    { "appid": "620", "name": "Portal 2", "cover": ["#2b5d8a", "#f0a33a"] }
+  ]
+}
