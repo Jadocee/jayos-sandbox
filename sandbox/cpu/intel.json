@@ -1,0 +1,12 @@
+{
+  "vendor": "GenuineIntel", "model": "13th Gen Intel(R) Core(TM) i7-13800H",
+  "policies": 20, "driver": "intel_pstate", "driverMode": "active",
+  "governor": "powersave", "governors": ["performance", "powersave"],
+  "epp": "balance_performance", "epps": ["default", "performance", "balance_performance", "balance_power", "power"],
+  "freqs": [4100, 3300, 2800, 4800, 1900, 2400],
+  "boost": {"kind": "intel_pstate", "value": "0"},
+  "coreTypes": {"cpu_core": "0-11", "cpu_atom": "12-19"},
+  "hwmon": [{"name": "coretemp", "temps": [["Package id 0", 58.0], ["Core 0", 52.0], ["Core 4", 61.0], ["Core 8", 55.0], ["Core 16", 47.0]]}],
+  "units": ["thermald.service", "intel_lpmd.service"],
+  "running": ["thermald.service"]
+}

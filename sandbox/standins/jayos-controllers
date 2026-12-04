@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-controllers. A container has no pad, so the
+# bar's console pills, the lock's pad hints and every surface that changes
+# with a pad in a hand could be drawn only by writing the state file by hand,
+# which the real watcher wrote over within a minute. With a state
+# chosen (`sandbox-session pad <state>`, from sandbox/pads/):
+#
+#   (no arguments), --all   the snapshot, as the real one prints it
+#
+# and with none chosen, the real helper, arguments and all.
+#
+#   --watch                 controllers/state.json in the runtime directory,
+#                           written whole and renamed into place every two
+#                           seconds, with `updated` as the real one stamps it:
+#                           the chosen state, or the real helper's snapshot
+#                           where none is chosen
+#   --events                one line, {"connected":[...],"disconnected":[...]},
+#                           each time the pads change between one look and the
+#                           next, two seconds apart, as the real one prints on
+#                           a pad arriving or leaving: so a state chosen is a
+#                           pad connecting, which the shell announces and
+#                           re-reads the pad's family from
+#
+# Both are the stand-in's own whatever is chosen, since the shell starts each
+# once: a watch that handed itself to the real watcher at start never saw a
+# state chosen after it, and the bar drew whatever an earlier session had left
+# in the file (seen as the same pad at 80% however the state was
+# changed); and an events stream that said nothing left an Xbox pad drawn with
+# a DualSense's buttons until the shell's five-minute look.
+state="${SANDBOX_NET:-/nonexistent}/pad.json"
+real="${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-controllers"
+
+if [[ "${1:-}" == --watch ]]; then
+    dir="${XDG_RUNTIME_DIR:-/tmp}/quickshell/controllers"
+    mkdir -p "$dir"
+    while :; do
+        if [[ -r "$state" ]]; then
+            body=$(tr -d '\n' < "$state")
+        else
+            body=$("$real" 2>/dev/null | tr -d '\n')
+            [[ -n "$body" ]] || body='{"count": 0, "controllers": [], "primary": null}'
+        fi
+        # One object with `updated` last, as the real State is.
+        printf '%s, "updated": %s}\n' "$(sed -E 's/\}[[:space:]]*$//' <<< "$body")" "$(date +%s)" \
+            > "$dir/.state.json" && mv -f "$dir/.state.json" "$dir/state.json"
+        sleep 2
+    done
+fi
+
+if [[ "${1:-}" == --events ]]; then
+    exec python3 -I - "$state" "$real" <<'PYEND'
+import json, subprocess, sys, time
+
+state, real = sys.argv[1], sys.argv[2]
+
+def look():
+    try:
+        with open(state) as f:
+            snap = json.load(f)
+    except OSError:
+        try:
+            snap = json.loads(subprocess.run([real], capture_output=True, text=True, timeout=10).stdout or "{}")
+        except Exception:
+            snap = {}
+    except ValueError:
+        snap = {}
+    pads = snap.get("controllers") or []
+    return {f"{p.get('vendorId')}:{p.get('productId')}:{p.get('connection')}": dict(p, virtual=False) for p in pads}
+
+before = look()
+while True:
+    time.sleep(2)
+    now = look()
+    connected = [p for k, p in now.items() if k not in before]
+    disconnected = [p for k, p in before.items() if k not in now]
+    if connected or disconnected:
+        print(json.dumps({"connected": connected, "disconnected": disconnected}), flush=True)
+    before = now
+PYEND
+fi
+
+[[ -r "$state" ]] || exec "$real" "$@"
+case "${1:-}" in
+    "" | --all) cat "$state" ;;
+    *) exec "$real" "$@" ;;
+esac

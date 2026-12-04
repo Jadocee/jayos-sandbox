@@ -1,0 +1,271 @@
+{
+ "present": true,
+ "power": "on",
+ "connected": null,
+ "networks": [
+  {
+   "id": "Kookaburra 5G",
+   "ssid": "Kookaburra 5G",
+   "name": "Kookaburra 5G",
+   "signal": 92,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤪"
+  },
+  {
+   "id": "Kookaburra",
+   "ssid": "Kookaburra",
+   "name": "Kookaburra",
+   "signal": 78,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2437 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Telstra-8F2A",
+   "ssid": "Telstra-8F2A",
+   "name": "Telstra-8F2A",
+   "signal": 61,
+   "security": "WPA2 WPA3",
+   "secured": true,
+   "freq": "5240 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Optus_Home",
+   "ssid": "Optus_Home",
+   "name": "Optus_Home",
+   "signal": 44,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤤"
+  },
+  {
+   "id": "NBN-Guest",
+   "ssid": "NBN-Guest",
+   "name": "NBN-Guest",
+   "signal": 33,
+   "security": "",
+   "secured": false,
+   "freq": "2462 MHz",
+   "active": false,
+   "icon": "󰤢"
+  },
+  {
+   "id": "DIRECT-printer",
+   "ssid": "DIRECT-printer",
+   "name": "DIRECT-printer",
+   "signal": 20,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2452 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "Cafe Wi-Fi",
+   "ssid": "Cafe Wi-Fi",
+   "name": "Cafe Wi-Fi",
+   "signal": 15,
+   "security": "",
+   "secured": false,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤟"
+  },
+  {
+   "id": "TP-Link_78DB",
+   "ssid": "TP-Link_78DB",
+   "name": "TP-Link_78DB",
+   "signal": 51,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤤"
+  },
+  {
+   "id": "TP-Link_9B49",
+   "ssid": "TP-Link_9B49",
+   "name": "TP-Link_9B49",
+   "signal": 18,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "TP-Link_34D2",
+   "ssid": "TP-Link_34D2",
+   "name": "TP-Link_34D2",
+   "signal": 8,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "TP-Link_CAC8",
+   "ssid": "TP-Link_CAC8",
+   "name": "TP-Link_CAC8",
+   "signal": 29,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "TP-Link_F52F",
+   "ssid": "TP-Link_F52F",
+   "name": "TP-Link_F52F",
+   "signal": 42,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤤"
+  },
+  {
+   "id": "TP-Link_4F58",
+   "ssid": "TP-Link_4F58",
+   "name": "TP-Link_4F58",
+   "signal": 48,
+   "security": "",
+   "secured": false,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤢"
+  },
+  {
+   "id": "TP-Link_2E21",
+   "ssid": "TP-Link_2E21",
+   "name": "TP-Link_2E21",
+   "signal": 27,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "TP-Link_220E",
+   "ssid": "TP-Link_220E",
+   "name": "TP-Link_220E",
+   "signal": 40,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤤"
+  },
+  {
+   "id": "Telstra0A25",
+   "ssid": "Telstra0A25",
+   "name": "Telstra0A25",
+   "signal": 5,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤬"
+  },
+  {
+   "id": "TelstraCD9D",
+   "ssid": "TelstraCD9D",
+   "name": "TelstraCD9D",
+   "signal": 70,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Telstra9429",
+   "ssid": "Telstra9429",
+   "name": "Telstra9429",
+   "signal": 59,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Telstra1E21",
+   "ssid": "Telstra1E21",
+   "name": "Telstra1E21",
+   "signal": 62,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Telstra71A0",
+   "ssid": "Telstra71A0",
+   "name": "Telstra71A0",
+   "signal": 44,
+   "security": "WPA3",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤤"
+  },
+  {
+   "id": "iPhone de Ana",
+   "ssid": "iPhone de Ana",
+   "name": "iPhone de Ana",
+   "signal": 15,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "Unit 12 Wi-Fi",
+   "ssid": "Unit 12 Wi-Fi",
+   "name": "Unit 12 Wi-Fi",
+   "signal": 40,
+   "security": "",
+   "secured": false,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤢"
+  },
+  {
+   "id": "HP-Print-3B",
+   "ssid": "HP-Print-3B",
+   "name": "HP-Print-3B",
+   "signal": 23,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "WiFi-Repeater",
+   "ssid": "WiFi-Repeater",
+   "name": "WiFi-Repeater",
+   "signal": 57,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤧"
+  }
+ ]
+}

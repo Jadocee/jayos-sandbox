@@ -1,0 +1,9 @@
+{
+  "vendor": "AuthenticAMD", "model": "AMD Ryzen 9 7950X 16-Core Processor",
+  "policies": 32, "driver": "amd-pstate-epp", "driverMode": "active",
+  "governor": "powersave", "governors": ["performance", "powersave"],
+  "epp": "balance_performance", "epps": ["default", "performance", "balance_performance", "balance_power", "power"],
+  "freqs": [4512, 3890, 5210, 2980, 4400, 3020, 5050, 4710],
+  "boost": {"kind": "cpufreq", "value": "1"},
+  "hwmon": [{"name": "k10temp", "temps": [["Tctl", 61.2], ["Tccd1", 55.5], ["Tccd2", 49.0]]}]
+}

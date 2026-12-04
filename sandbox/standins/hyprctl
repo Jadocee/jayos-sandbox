@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for hyprctl, first on the shell's PATH. In shell mode
+# there is no Hyprland to answer, so the Monitors page drew nothing to arrange.
+# With a monitors state chosen (`sandbox-session monitors <state>`, from
+# sandbox/monitors/), `monitors -j` is that state's displays, and what
+# an Apply sends (`eval`, `--batch`, `keyword`, `dispatch`) is recorded in
+# $SANDBOX_NET/hyprctl.log and answered "ok", as Hyprland answers. Anything
+# else, and everything with no state chosen, is the real hyprctl, which in
+# shell mode says it cannot reach Hyprland.
+#
+# A program of its own, linked into the session's PATH directory, for the
+# reason the other stand-ins give.
+net="${SANDBOX_NET:-/nonexistent}"
+state="$net/monitors.json"
+if [[ -r "$state" ]]; then
+    case "${1:-} ${2:-}" in
+        "monitors -j"|"-j monitors") cat "$state"; exit 0 ;;
+    esac
+    case "${1:-}" in
+        eval|--batch|keyword|dispatch)
+            printf '%s\n' "$*" >>"$net/hyprctl.log"
+            echo ok
+            exit 0 ;;
+    esac
+fi
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IFS=: read -ra parts <<<"$PATH"
+for d in "${parts[@]}"; do
+    [[ "$d" == "$self_dir" || -z "$d" ]] && continue
+    [[ -x "$d/hyprctl" ]] && exec "$d/hyprctl" "$@"
+done
+echo "HYPRLAND_INSTANCE_SIGNATURE not set! (is hyprland running?)" >&2
+exit 1

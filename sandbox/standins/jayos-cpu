@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#
+# The sandbox's stand-in for jayos-cpu. A container has the host's CPU, which
+# in a cloud VM is a Xeon with no cpufreq at all, so the Processor page drew
+# nothing: it is hidden on a CPU the helper does not support. With a state
+# chosen (`sandbox-session cpu <state>`, from sandbox/cpu/), the real
+# helper reads the tree the session made from it, through QS_CPU_ROOT, the
+# root override tools/test-cpu-scheduler.sh drives it with. With none chosen,
+# the real helper, arguments and all.
+#
+# A program of its own, linked into the session's helper directory: that
+# directory's other entries are links to the installed helpers, and a stand-in
+# written there with `>` went through the link and over the installed
+# binary.
+#
+# A state that says which services run has a systemctl of its own in the
+# tree, answering is-active alone, first on PATH (sandbox-session's cpu says
+# why).
+root="${SANDBOX_NET:-/nonexistent}/cpu-root"
+real="${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-cpu"
+[[ -d "$root" ]] && export QS_CPU_ROOT="$root"
+[[ -x "$root/.bin/systemctl" ]] && export PATH="$root/.bin:$PATH"
+exec "$real" "$@"

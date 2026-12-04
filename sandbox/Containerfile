@@ -1,0 +1,87 @@
+# The sandbox's image: plain Arch with the desktop the installers would put
+# there, and the harness that runs it headless. sandbox.sh builds it;
+# nothing here is meant to be built by hand.
+#
+# Arch, not CachyOS: adding CachyOS's repositories is bootstrap.d/10-repos.sh's
+# work, which the VM tier exercises, and bootstrap.d/00-preflight.sh already
+# tolerates a plain Arch. quickshell is in Arch's `extra`, so no AUR helper,
+# makepkg or build user is needed (bootstrap.d/80-desktop.sh says why that
+# matters).
+
+# By digest, so a build takes the bytes sandbox/PROVENANCE.md records or
+# fails, rather than whatever the tag names on the day it runs: the tag
+# moves with each image Arch publishes, so two builds a week apart would
+# start from two different installs, and a difference between two boxes
+# could be the base's. The tag stays beside it for a reader; the digest is
+# what is pulled.
+ARG BASE=docker.io/library/archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
+FROM ${BASE}
+
+# The package list is sandbox/packages.sh's, read from the JayOS checkout's
+# installers by sandbox.sh and passed in, so the image cannot drift from them.
+ARG PACKAGES
+# The user the container runs as: the host's own uid, so the bind-mounted tree
+# is the person's to write, as rootless Podman's keep-id maps the person to it
+# and rootful Podman's --user names it (sandbox.sh, create_args).
+ARG SANDBOX_UID=1000
+ARG SANDBOX_GID=1000
+
+# A machine behind a TLS-inspecting proxy needs its CA trusted before pacman
+# can reach a mirror. sandbox.sh copies one into the build context as
+# extra-ca.crt when SANDBOX_CA_FILE names it; otherwise the file is empty and
+# trusting it changes nothing.
+COPY extra-ca.crt /etc/ca-certificates/trust-source/anchors/sandbox-extra-ca.crt
+
+RUN test -n "$PACKAGES" \
+ && update-ca-trust \
+ && pacman -Syu --noconfirm --needed $PACKAGES \
+ && pacman -Scc --noconfirm \
+ && rm -rf /var/cache/pacman/pkg/*
+
+# sway is installed with cap_sys_nice as a file capability, and a container's
+# bounding set has no CAP_SYS_NICE unless it is added, so exec refuses the
+# binary ("Operation not permitted"), as run here. It only raises its
+# own scheduling priority, which a headless sandbox has no use for.
+RUN setcap -r /usr/bin/sway
+
+RUN groupadd -g "$SANDBOX_GID" jay 2>/dev/null || true \
+ && useradd -m -u "$SANDBOX_UID" -g "$SANDBOX_GID" -s /bin/bash jay \
+ && install -d -o "$SANDBOX_UID" -g "$SANDBOX_GID" /home/jay/.config /home/jay/.cache /home/jay/.local
+
+# A second person for sandbox/gate.sh, CI's gate run as CI runs it: a
+# user of its own, with a home the gate empties, so a run never reads what an
+# earlier session left in jay's. Made here because no script may make one
+# (jayos-check notifycheck), as .github/workflows/ci.yml makes CI's in a step
+# of its own.
+RUN useradd -m -U -s /bin/bash ci
+
+# The sandbox's own files, sandbox/ as the build's context holds it, with a
+# .digest that names them. sandbox.sh delivers them again wherever a box's
+# copy names another (its need_assets), so a change to sandbox/session.sh
+# takes effect at the next verb rather than after a rebuild of this whole
+# image, which is the slowest step in the loop. The tree mounted at /src is
+# JayOS's alone and carries none of them.
+COPY assets/ /usr/local/share/jayos-sandbox/
+RUN chmod -R u=rwX,go=rX /usr/local/share/jayos-sandbox \
+ && printf '%s\n' '#!/bin/sh' 'exec bash /usr/local/share/jayos-sandbox/session.sh "$@"' > /usr/local/bin/sandbox-session \
+ && chmod 0755 /usr/local/bin/sandbox-session
+
+# No umask of the image's own for an exec typed by hand. Podman gives an exec
+# the container's umask, 022 unless the container was made with another
+# --umask, rootless and rootful alike (Podman 4.9.3), and
+# sandbox.sh's verbs set 022 themselves. The other engine this image
+# used to be built for gave an exec 0000, and the file this image read
+# through BASH_ENV to undo it went with that engine.
+
+# No /etc/machine-id, as CI's container has none, and nothing here or in the
+# session makes one: the box is where a fault CI would meet is met first.
+# libdbus ends a process that asks for the machine's ID where there is none,
+# which is how jayos-screensaver's crash was found here, and a box with an ID
+# would have passed over it as CI would not.
+
+USER jay
+WORKDIR /src
+ENV XDG_RUNTIME_DIR=/tmp/xdg-runtime \
+    XDG_CONFIG_HOME=/home/jay/.config \
+    XDG_CACHE_HOME=/home/jay/.cache
+CMD ["sleep", "infinity"]

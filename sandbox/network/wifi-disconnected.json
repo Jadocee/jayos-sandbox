@@ -1,0 +1,84 @@
+{
+ "present": true,
+ "power": "on",
+ "connected": null,
+ "networks": [
+  {
+   "id": "Kookaburra 5G",
+   "ssid": "Kookaburra 5G",
+   "name": "Kookaburra 5G",
+   "signal": 92,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "5180 MHz",
+   "active": false,
+   "icon": "󰤪"
+  },
+  {
+   "id": "Kookaburra",
+   "ssid": "Kookaburra",
+   "name": "Kookaburra",
+   "signal": 78,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2437 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Telstra-8F2A",
+   "ssid": "Telstra-8F2A",
+   "name": "Telstra-8F2A",
+   "signal": 61,
+   "security": "WPA2 WPA3",
+   "secured": true,
+   "freq": "5240 MHz",
+   "active": false,
+   "icon": "󰤧"
+  },
+  {
+   "id": "Optus_Home",
+   "ssid": "Optus_Home",
+   "name": "Optus_Home",
+   "signal": 44,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤤"
+  },
+  {
+   "id": "NBN-Guest",
+   "ssid": "NBN-Guest",
+   "name": "NBN-Guest",
+   "signal": 33,
+   "security": "",
+   "secured": false,
+   "freq": "2462 MHz",
+   "active": false,
+   "icon": "󰤢"
+  },
+  {
+   "id": "DIRECT-printer",
+   "ssid": "DIRECT-printer",
+   "name": "DIRECT-printer",
+   "signal": 20,
+   "security": "WPA2",
+   "secured": true,
+   "freq": "2452 MHz",
+   "active": false,
+   "icon": "󰤡"
+  },
+  {
+   "id": "Cafe Wi-Fi",
+   "ssid": "Cafe Wi-Fi",
+   "name": "Cafe Wi-Fi",
+   "signal": 15,
+   "security": "",
+   "secured": false,
+   "freq": "2412 MHz",
+   "active": false,
+   "icon": "󰤟"
+  }
+ ]
+}

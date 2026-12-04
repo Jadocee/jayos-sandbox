@@ -1,0 +1,56 @@
+{
+ "count": 2,
+ "controllers": [
+  {
+   "name": "Sony DualSense",
+   "kind": "playstation",
+   "vendor": "Sony",
+   "vendorId": "054c",
+   "productId": "0ce6",
+   "connection": "bluetooth",
+   "battery": {
+    "percent": 70,
+    "status": "Discharging",
+    "supply": "ps-controller-battery-1"
+   },
+   "node": "input30",
+   "isGamepad": true,
+   "driver": "playstation",
+   "driverModule": "hid_playstation"
+  },
+  {
+   "name": "Xbox Wireless Controller",
+   "kind": "xbox",
+   "vendor": "Microsoft",
+   "vendorId": "045e",
+   "productId": "0b13",
+   "connection": "bluetooth",
+   "battery": {
+    "percent": 55,
+    "status": "Discharging",
+    "supply": "xpadneo-battery-1"
+   },
+   "node": "input31",
+   "isGamepad": true,
+   "driver": "xpadneo",
+   "driverModule": "hid_xpadneo"
+  }
+ ],
+ "primary": {
+  "name": "Sony DualSense",
+  "kind": "playstation",
+  "vendor": "Sony",
+  "vendorId": "054c",
+  "productId": "0ce6",
+  "connection": "bluetooth",
+  "battery": {
+   "percent": 70,
+   "status": "Discharging",
+   "supply": "ps-controller-battery-1"
+  },
+  "node": "input30",
+  "isGamepad": true,
+  "driver": "playstation",
+  "driverModule": "hid_playstation"
+ }
+}
