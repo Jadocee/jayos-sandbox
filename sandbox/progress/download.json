@@ -1,0 +1,12 @@
+{
+ "steam": {
+  "state": "downloading",
+  "name": "Portal 2",
+  "percent": 50,
+  "rateText": "38.4 MB/s",
+  "etaText": "6m",
+  "doneText": "6.4 GB",
+  "totalText": "12.8 GB",
+  "queued": 0
+ }
+}

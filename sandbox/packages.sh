@@ -79,20 +79,14 @@ BOX_ONLY=(cava typst tinymist fwupd udisks2 usbguard imagemagick)
 # skip's sentence>`, one a line. gate.sh calls such a line, gone from the
 # box's gate, the box's own, and only for a package box_harness names.
 # tests/test-sandbox.sh holds each pattern to a skip the baseline holds.
+#
+# Firefox's and the box's own seven. JayOS's baseline is a run's on GitHub
+# since 2026-12-08, and CI installs the harness itself, so it prints none of
+# the skips python-yaml, qt6-shadertools, dash, archinstall, swtpm, mpv,
+# xorg-server-xvfb, fish, fzf, zoxide and eza answered here, which were
+# taken from a container that had no harness. Firefox's is still CI's.
 HARNESS_ANSWERS=(
-    'python-yaml yaml module'
-    'qt6-shadertools no qsb'
-    'dash dash is not installed'
-    'archinstall archinstall not exercised: its Python package'
-    'swtpm not exercised: (no )?swtpm$'
-    'mpv mpv, ffmpeg or socat is not installed'
-    'xorg-server-xvfb xvfb-run|no X server and OpenGL'
     'firefox Firefox over the browser preferences not exercised'
-    'fish no fish here$'
-    'fish no fish, or no fzf, on PATH$'
-    'fzf no fzf on PATH$'
-    'zoxide no zoxide on PATH$'
-    'eza no eza on PATH$'
     'cava cava is not installed'
     'typst no typst on PATH$'
     'tinymist no tinymist on PATH$'
@@ -107,15 +101,13 @@ HARNESS_ANSWERS=(
 # " => " between them. Only the pair is the box's; either half alone is the
 # change's. A dot is written [.], since awk's -v reads a backslash as an
 # escape.
-#   firefox   install.d/50-integration.sh's Firefox policy step, which waits
-#             for a Firefox in CI and, with one here, defers its root write
-#             as every root step does with no terminal.
+# Firefox's policy step is not among them since CI installs Firefox too:
+# both print its deferred root write.
 #   usbguard  tools/test-usbguard.sh's live run, which skips for want of
 #             umockdev-wrapper once usbguard is installed.
 #   udisks2   tools/test-storage.sh's action cases, which skip since they
 #             would act on real hardware once udisksctl is installed.
 HARNESS_MOVES=(
-    'firefox ^ok firefox not installed, so its policy waits for it$ => ^note installing /etc/firefox/policies/policies[.]json needs root'
     'usbguard ^skip the live run not exercised: usbguard is not installed$ => ^skip the live run not exercised: umockdev-wrapper is not installed$'
     'udisks2 ^skip the udisks2 action cases not exercised: udisksctl is not installed here$ => ^skip the udisks2 action cases not exercised: they would act on real hardware$'
 )

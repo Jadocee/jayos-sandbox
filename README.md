@@ -26,7 +26,9 @@ of its own.
 | `sandbox/gate.sh` | CI's gate job for a commit, run in the box as a fresh `ci`, and `--sort` for the differences in its logs. |
 | `sandbox/packages.sh` | The image's package list: the JayOS checkout's, then a few of the box's own, and the rules by which the gate calls a line the box's own. |
 | `sandbox/jayos.sh` | The rule that finds the JayOS checkout (below). |
-| `sandbox/standins/` | Programs that answer in place of helpers a box has no hardware for: Wi-Fi, Ethernet, Bluetooth, pads, the CPU, the monitors and suspended games. |
+| `sandbox/standins/` | Programs that answer in place of helpers a box has no hardware for: Wi-Fi, Ethernet, Bluetooth and its transfers, pads, the CPU, the monitors, suspended games and Steam's downloads. |
+| `sandbox/progress/` | The states `progress` chooses: a download, installs and a transfer, for the island's stack. |
+| `sandbox/ci-lines.sh` | A run of JayOS's CI on GitHub read back: its gate's logs rebuilt from the job's log, compared with the baseline and written as one. |
 | `sandbox/network/`, `pads/`, `cpu/`, `monitors/`, `games/` | The states those stand-ins answer from, each chosen by a verb. |
 | `sandbox/scenes/` | QML drawn with the installed shell: Quick Resume's card, which only Hyprland brings up, and a backdrop. |
 | `sandbox/pointer.c` | A pointer for the headless compositor, built in the box the first time it is asked for. |

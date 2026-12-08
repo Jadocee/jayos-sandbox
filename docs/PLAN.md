@@ -343,6 +343,38 @@ same singletons typed `QObject`, 16 `PanelWindow` called uncreatable, and 10
 `unresolved-type`. Turning them on is that refactor first, not an install;
 `tools/test-qml.sh`'s comment says so.
 
+### The island's stack, and CI's lines read back
+
+**Added on 2026-12-08**, beside JayOS's island showing every download,
+transfer and install as a row of its own (`docs/features/ISLAND.md`).
+
+- `sandbox-session progress <state>` stands in for the three sources the
+  island stacks: a Steam download through a stand-in
+  `jayos-steam-downloads --watch`, the launcher's installs through their
+  state file, and Bluetooth's transfers merged into the stand-in
+  `jayos-bluetooth`'s status. Six states are in `sandbox/progress/`.
+- `sandbox.sh ci-lines <run or job id>` fetches a gate job's log from
+  GitHub, cuts out the three recorded steps, and writes their lines as a
+  baseline. GitHub serves no API for a job's summary.
+- `sandbox.sh package` now builds all eight of JayOS's own packages from
+  their recipes, jayos-bitwarden and jayos-localsend among them.
+- HARNESS_ANSWERS and HARNESS_MOVES have been pruned to the rules that
+  still answer a line of the baseline. JayOS's baseline is taken from a run
+  on GitHub, which installs the harness itself, so Firefox's policy step,
+  PyYAML's reading and the terminal's four tools no longer differ between
+  CI and the box.
+
+What ran:
+
+- `tests/test-sandbox.sh` holds each piece against stand-ins: 480 passed,
+  with ShellCheck 0.11.0 at error severity over the 17 scripts.
+- `ci-lines` ran against run 47965701305 and reproduced JayOS's committed
+  baseline line for line.
+- The island's screenshots came from JayOS's own Qt suites, under Qt 6.12.1
+  and Quickshell 0.3.2 in a plain Arch container, not from a session in the
+  box. A box session drawing the `progress` states has not run here: this
+  container has no Podman box built.
+
 ## Tier 2: the VM — built, and reached as far as the login prompt
 
 The image is a vendored asset: `sandbox/vm/PROVENANCE.md` pins

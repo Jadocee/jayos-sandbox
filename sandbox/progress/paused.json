@@ -1,0 +1,12 @@
+{
+ "steam": {
+  "state": "paused",
+  "name": "Baldur's Gate 3",
+  "percent": 12,
+  "rateText": "",
+  "etaText": "",
+  "doneText": "6.4 GB",
+  "totalText": "12.8 GB",
+  "queued": 0
+ }
+}
