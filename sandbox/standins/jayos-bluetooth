@@ -53,6 +53,13 @@ case "${1:-}" in
             discovering=false
             [[ $scan == true && $powered == true ]] && discovering=true
             s=$(sed -E "s/\"scanning\": *(true|false)/\"scanning\": $scan/g; s/\"discovering\": *(true|false)/\"discovering\": $discovering/g" <<< "$s")
+            # A file going to or from a device, where `progress` chose one:
+            # the state's transfers replaced by bluetooth-transfers.json's, as
+            # the daemon lists those obexd is moving.
+            transfers="${state%/*}/bluetooth-transfers.json"
+            if [[ -r "$transfers" ]] && command -v jq >/dev/null 2>&1; then
+                s=$(jq -c --slurpfile t "$transfers" '.transfers = $t[0]' <<< "$s" 2>/dev/null) || s=$(tr -d '\n' < "$state")
+            fi
             printf '%s\n' "$s"
         done ;;
     *) exit 0 ;;

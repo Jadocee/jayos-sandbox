@@ -403,29 +403,33 @@ case "$1" in
     cp) [[ "$2" == *:* ]] && touch "$3/$(basename "${2#*:}")"; exit 0 ;;
     exec)
         [[ "$*" == *"--printsrcinfo"* ]] && { printf 'rtkit\n'; exit 0; }
-        [[ "$*" == *"makepkg -f --nocheck"* ]] && { printf '/tmp/sandbox-pkg.X/jayos-audio-2.0.1-1-x86_64.pkg.tar.zst\n'; exit 0; }
+        [[ "$*" == *"makepkg -f --nocheck"* ]] && { printf '/tmp/sandbox-pkg.X/%s\n' "$AUDIO_PKG"; exit 0; }
         exit 0 ;;
 esac
 SHEND
 chmod +x "$FAKES/pkgengine"; as_podman "$FAKES/pkgengine" >/dev/null
+# The package's file as the recipe the checkout pins names it, so that a new
+# pin needs no edit here: the cache is looked in by the recipe's version.
+AUDIO_PKG="jayos-audio-$(sed -n 's/^pkgver=//p' "$SRC/pkgbuilds/jayos-audio/PKGBUILD" | head -1)-$(sed -n 's/^pkgrel=//p' "$SRC/pkgbuilds/jayos-audio/PKGBUILD" | head -1)-x86_64.pkg.tar.zst"
 pkg_run() { # pkg_run <cache> <log> <name>
-    PATH="$WORK/engines/pkgengine:$PATH" ENGINE_LOG="$2" SANDBOX_CACHE="$1" SANDBOX_UID=1000 SANDBOX_GID=1000 https_proxy= HTTPS_PROXY= \
+    PATH="$WORK/engines/pkgengine:$PATH" AUDIO_PKG="$AUDIO_PKG" ENGINE_LOG="$2" SANDBOX_CACHE="$1" SANDBOX_UID=1000 SANDBOX_GID=1000 https_proxy= HTTPS_PROXY= \
         bash "$SANDBOX" package "$3" 2>&1
 }
 OUT=$(pkg_run "$WORK/pcache" "$WORK/pkg.log" jayos-audio); rc=$?
 check "a first package: the build's missing dependencies installed as root, then built as the user, then installed as root" \
     "0|1|1|1|1" \
-    "$rc|$(grep -c '^exec -u 0 jayos-sandbox pacman -S --needed --noconfirm --asdeps rtkit$' "$WORK/pkg.log")|$(grep -c '^exec -i -u jay -w /src jayos-sandbox sh -c umask 022 && exec "\$@" sh bash -c set -e.*makepkg -f --nocheck' "$WORK/pkg.log")|$(grep -c '^exec -u 0 jayos-sandbox pacman -U --noconfirm --needed /tmp/jayos-audio-2.0.1-1-x86_64.pkg.tar.zst$' "$WORK/pkg.log")|$(grep -c '^exec -i -u jay -w /src jayos-sandbox sh -c umask 022 && exec "\$@" sh rm -rf /tmp/sandbox-pkg.X$' "$WORK/pkg.log")"
+    "$rc|$(grep -c '^exec -u 0 jayos-sandbox pacman -S --needed --noconfirm --asdeps rtkit$' "$WORK/pkg.log")|$(grep -c '^exec -i -u jay -w /src jayos-sandbox sh -c umask 022 && exec "\$@" sh bash -c set -e.*makepkg -f --nocheck' "$WORK/pkg.log")|$(grep -cxF "exec -u 0 jayos-sandbox pacman -U --noconfirm --needed /tmp/$AUDIO_PKG" "$WORK/pkg.log")|$(grep -c '^exec -i -u jay -w /src jayos-sandbox sh -c umask 022 && exec "\$@" sh rm -rf /tmp/sandbox-pkg.X$' "$WORK/pkg.log")"
 check "and makepkg never as root" "0" "$(grep -c '^exec -u 0 .*makepkg' "$WORK/pkg.log")"
 check "every command inside runs as the box's user under a login's umask, which an exec does not give" "$(grep -c '^exec -i ' "$WORK/pkg.log")" \
     "$(grep -c '^exec -i -u jay -w /src jayos-sandbox sh -c umask 022 && exec "\$@" sh ' "$WORK/pkg.log")"
-check "the package is kept in the cache" "1" "$(ls "$WORK/pcache/packages" | grep -cx 'jayos-audio-2.0.1-1-x86_64.pkg.tar.zst')"
+check "the package is kept in the cache" "1" "$(ls "$WORK/pcache/packages" | grep -cxF "$AUDIO_PKG")"
 : > "$WORK/pkg2.log"
 OUT=$(pkg_run "$WORK/pcache" "$WORK/pkg2.log" jayos-audio); rc=$?
 check "a second, the recipe's version kept: installed with no build" "0|0|1" \
     "$rc|$(grep -c 'makepkg' "$WORK/pkg2.log")|$(grep -c 'pacman -U --noconfirm --needed' "$WORK/pkg2.log")"
-OUT=$(pkg_run "$WORK/pcache" "$WORK/pkg3.log" jayos-moonlander); rc=$?
-check "a name that is not one of the shell's own packages is refused, naming them" "1|1" "$rc|$(grep -c 'one of jayos-audio jayos-bluetooth jayos-sony-xm5' <<< "$OUT")"
+OUT=$(pkg_run "$WORK/pcache" "$WORK/pkg3.log" jayos-denoise); rc=$?
+check "a name that is not one of the shell's own packages is refused, naming them" "1|1" \
+    "$rc|$(grep -c 'one of jayos-audio jayos-bluetooth jayos-sony-xm5 jayos-moonlander jayos-video jayos-todoist jayos-bitwarden jayos-localsend' <<< "$OUT")"
 OWN=$(in_sandbox 'printf "%s\n" "${OWN_PACKAGES[@]}"')
 check "each of them a recipe here that pins a release" "$OWN" \
     "$(while read -r p; do grep -qE '^_release_commit=[0-9a-f]{40}$' "$SRC/pkgbuilds/$p/PKGBUILD" 2>/dev/null && echo "$p"; done <<< "$OWN")"
@@ -548,7 +552,7 @@ check "the lock is the box's own, under the cache, and SANDBOX_LOCK names anothe
 # and the rest are named here, so a verb added to neither list is found.
 VERBS=$(awk '/^case "\$verb" in$/ { on = 1; next } on && /^esac$/ { exit } on' "$SANDBOX" | grep -vE '^[[:space:]]*#' \
     | grep -oE '^    [a-z][a-z0-9|-]*\)' | tr -d ' )' | tr '|' '\n')
-FREE_VERBS=" build compose-file vm-fetch vm-up vm-shot vm-ssh vm-bootstrap vm-down "
+FREE_VERBS=" build compose-file ci-lines vm-fetch vm-up vm-shot vm-ssh vm-bootstrap vm-down "
 LOCKING=" $(in_sandbox "for v in $(paste -sd' ' <<< "$VERBS"); do locks_box \"\$v\" && printf '%s ' \"\$v\"; done") "
 UNFILED="" WRONGLY=""
 for v in $VERBS; do
@@ -558,8 +562,8 @@ for v in $VERBS; do
         UNFILED+="$v "
     fi
 done
-check "every verb that changes or reads a box takes its lock, and build, compose-file and the VM's take none" \
-    "52||" "$(grep -c . <<< "$VERBS")|${UNFILED% }|${WRONGLY% }"
+check "every verb that changes or reads a box takes its lock, and build, compose-file, ci-lines and the VM's take none" \
+    "54||" "$(grep -c . <<< "$VERBS")|${UNFILED% }|${WRONGLY% }"
 
 if command -v flock >/dev/null 2>&1; then
     # Held by another run until this block lets it go: a verb that touches no
@@ -1082,6 +1086,135 @@ PYEND
 else
     skip "the game stand-ins and verb not exercised: no jq or python3 here"
 fi
+
+# The island's progress, stood in for (sandbox/standins/jayos-steam-downloads,
+# the Bluetooth stand-in's transfers, and `progress`): the real watcher with
+# no state chosen; with one, the download written where the real one writes
+# its own, and kept running; a transfer merged into the Bluetooth state; and
+# the verb writing each part where its reader looks.
+if command -v jq >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    mkdir -p "$WORK/snet" "$WORK/sbin" "$WORK/srun"
+    printf '#!/bin/sh\necho "real downloads $*"\n' > "$WORK/sbin/jayos-steam-downloads"
+    chmod +x "$WORK/sbin/jayos-steam-downloads"
+    sstand() { SANDBOX_NET="$WORK/snet" SANDBOX_REAL_BIN="$WORK/sbin" XDG_RUNTIME_DIR="$WORK/srun" "$ASSETS/standins/jayos-steam-downloads" "$@"; }
+    check "with no download chosen, the Steam watcher is the real one, arguments and all" \
+        "real downloads --watch --interval 2" "$(sstand --watch --interval 2)"
+    jq '.steam' "$ASSETS/progress/stack.json" > "$WORK/snet/steam.json"
+    check "  with one, asked once, the download as the state holds it" "Portal 2|50" \
+        "$(sstand | jq -r '.name + "|" + (.percent | tostring)')"
+    sstand --watch --interval 2 & SPID=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$WORK/srun/quickshell/steam/state.json" ]] && break; sleep 0.3; done
+    ALIVE=$(kill -0 "$SPID" 2>/dev/null && echo running || echo gone)
+    kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null
+    check "  and watched, written where the real watcher writes, and still running, as the island needs" \
+        "downloading|running" "$(jq -r .state "$WORK/srun/quickshell/steam/state.json" 2>/dev/null)|$ALIVE"
+
+    cp "$ASSETS/network/bluetooth-one.json" "$WORK/snet/bluetooth.json"
+    jq '.transfers' "$ASSETS/progress/stack.json" > "$WORK/snet/bluetooth-transfers.json"
+    BT=$(SANDBOX_NET="$WORK/snet" timeout 3 "$ASSETS/standins/jayos-bluetooth" watch < /dev/null | head -n 1)
+    check "a transfer chosen is in the Bluetooth stand-in's state, as the daemon lists it" "IMG_2041.HEIC|active" \
+        "$(jq -r '.transfers[0].file + "|" + .transfers[0].status' <<< "$BT")"
+    rm -f "$WORK/snet/bluetooth-transfers.json"
+    check "  and none, the state's own" "0" \
+        "$(SANDBOX_NET="$WORK/snet" timeout 3 "$ASSETS/standins/jayos-bluetooth" watch < /dev/null | head -n 1 | jq '.transfers | length')"
+
+    # Each state: a download as the watcher writes one, installs as the
+    # runner writes its lines, transfers as the daemon lists them.
+    STATES=$(python3 -I - "$ASSETS/progress" <<'PYEND'
+import json, os, sys
+for f in sorted(os.listdir(sys.argv[1])):
+    d = json.load(open(os.path.join(sys.argv[1], f)))
+    ok = True
+    s = d.get("steam")
+    if s is not None:
+        ok &= s.get("state") in ("downloading", "paused", "staging", "committing", "validating") and isinstance(s.get("percent"), int)
+    for i in d.get("installs", {}).values():
+        ok &= i.get("status") in ("running", "queued") and "at" not in i
+    for t in d.get("transfers", []):
+        ok &= t.get("status") == "active" and t.get("direction") in ("in", "out")
+    print(f[:-5] + ("" if ok else "!") + ":" + "".join(k[0] for k in ("steam", "installs", "transfers") if d.get(k)))
+PYEND
+)
+    check "the progress states, each read as its source writes it" \
+        "download:s|installs:i|many:sit|paused:s|stack:sit|transfer:t" "$(paste -sd'|' <<< "$STATES")"
+
+    mkdir -p "$WORK/pst/bin"
+    NOW=$(date +%s)
+    OUT=$(pad_run progress stack); rc=$?
+    LAZY="$WORK/prt/quickshell/lazy-install/state.json"
+    check "progress writes the download, the installs a day ahead and the transfer, and says so" \
+        "0|Portal 2|obsidian|ahead|IMG_2041.HEIC|stack|1" \
+        "$rc|$(jq -r .name "$WORK/pst/net/steam.json")|$(jq -r 'keys | join(",")' "$LAZY")|$(jq -r --argjson now "$NOW" 'if (.obsidian.at - $now) > 80000 then "ahead" else "stale" end' "$LAZY")|$(jq -r '.[0].file' "$WORK/pst/net/bluetooth-transfers.json")|$(cat "$WORK/pst/net/progress.state")|$(grep -c '^progress: stack' <<< "$OUT")"
+    check "  and says a transfer needs a Bluetooth state where none is chosen" "1" \
+        "$(grep -c 'no Bluetooth state is chosen' <<< "$OUT")"
+    pad_run progress download >/dev/null
+    check "  a state with no transfer or install takes the last one's away" "absent|{}" \
+        "$([[ -e "$WORK/pst/net/bluetooth-transfers.json" ]] && echo present || echo absent)|$(jq -c . "$LAZY")"
+    RCS=""; for bad in "nope" "../progress/stack" "Stack"; do pad_run progress "$bad" >/dev/null 2>&1; RCS+="$? "; done
+    check "  refuses a state that is not one, a path, or another case, naming those there are" "1 1 1 |1" \
+        "$RCS|$(pad_run progress nope 2>&1 | grep -c 'there are: download installs many paused stack transfer')"
+    pad_run progress off >/dev/null
+    check "  and off takes them all away" "absent|absent|{}" \
+        "$([[ -e "$WORK/pst/net/steam.json" ]] && echo present || echo absent)|$([[ -e "$WORK/pst/net/progress.state" ]] && echo present || echo absent)|$(jq -c . "$LAZY")"
+    rmdir "$WORK/pst/bin" 2>/dev/null
+else
+    skip "the island's progress stand-ins and verb not exercised: no jq or python3 here"
+fi
+
+# ci-lines (sandbox/ci-lines.sh): a gate job's log, as GitHub serves it,
+# cut back into the three logs the job recorded and handed to the checkout's
+# tools/ci-gate.sh, here a stand-in that says what it was given. gh is a
+# stand-in too, serving a log made here in GitHub's shape.
+mkdir -p "$WORK/cil/bin" "$WORK/cil/jayos/tools/ci"
+: > "$WORK/cil/jayos/tools/ci/gate-baseline.txt"
+cat > "$WORK/cil/jayos/tools/ci-gate.sh" <<'STUB'
+#!/usr/bin/env bash
+verb=$1; shift
+[[ "$verb" == compare ]] && shift
+if [[ "$verb" == baseline ]]; then
+    printf '# image: %s\n# mirror: %s\n# taken: %s\n' "$CI_IMAGE" "$ARCH_MIRROR" "$GITHUB_SHA"
+fi
+for f in "$@"; do printf '%s:%s\n' "$(basename "$f" .log)" "$(paste -sd',' "$f")"; done
+STUB
+{
+    for step in apply check jayos-check; do
+        echo "2026-12-08T01:00:00.0000000Z ##[group]Run sudo podman exec arch tools/ci/arch-setup.sh record $step './x' </dev/null"
+        echo "2026-12-08T01:00:00.0000001Z env:"
+        echo "2026-12-08T01:00:00.0000002Z   ARCH_MIRROR: https://archive.example/repos/2026/12/05/\$repo/os/\$arch"
+        echo "2026-12-08T01:00:00.0000003Z   CI_IMAGE: docker.io/library/archlinux:base-devel@sha256:00"
+        echo "2026-12-08T01:00:00.0000004Z ##[endgroup]"
+        printf '2026-12-08T01:00:01.0000000Z \033[32m  ok   %s fine\033[0m\n' "$step"
+        echo "2026-12-08T01:00:02.0000000Z exit 0"
+    done
+    echo "2026-12-08T01:00:03.0000000Z ##[group]Run something after"
+} > "$WORK/cil/job.log"
+cat > "$WORK/cil/bin/gh" <<STUB
+#!/usr/bin/env bash
+case "\$*" in
+    "api repos/Jadocee/jayos/actions/jobs/77 --jq .id") echo 77 ;;
+    "api repos/Jadocee/jayos/actions/jobs/77 --jq .head_sha") echo abcdef0123456789 ;;
+    "api repos/Jadocee/jayos/actions/jobs/77/logs") cat "$WORK/cil/job.log" ;;
+    "api repos/Jadocee/jayos/actions/runs/5/jobs?per_page=50 --jq "*) echo 77 ;;
+    *) exit 1 ;;
+esac
+STUB
+chmod +x "$WORK/cil/bin/gh" "$WORK/cil/jayos/tools/ci-gate.sh"
+cil() { PATH="$WORK/cil/bin:$PATH" bash "$ASSETS/ci-lines.sh" "$@"; }
+OUT=$(cil 5 "$WORK/cil/jayos" "$WORK/cil/out"); rc=$?
+check "ci-lines finds a run's gate job, cuts each recorded step's output back out, its colour and timestamps off" \
+    "0|apply:  ok   apply fine,exit 0|jayos-check:  ok   jayos-check fine,exit 0" \
+    "$rc|$(grep '^apply:' <<< "$OUT")|$(grep '^jayos-check:' <<< "$OUT")"
+check "  and writes a baseline with the run's image, mirror and commit, read from the log and the job" \
+    "docker.io/library/archlinux:base-devel@sha256:00|https://archive.example/repos/2026/12/05/\$repo/os/\$arch|abcdef0123456789" \
+    "$(sed -n 's/^# image: //p' "$WORK/cil/out/gate-baseline.txt")|$(sed -n 's/^# mirror: //p' "$WORK/cil/out/gate-baseline.txt")|$(sed -n 's/^# taken: //p' "$WORK/cil/out/gate-baseline.txt")"
+RCS=""
+cil 9 "$WORK/cil/jayos" "$WORK/cil/out9" >/dev/null 2>&1; RCS+="$? "
+cil x "$WORK/cil/jayos" >/dev/null 2>&1; RCS+="$? "
+cil 5 "$WORK/cil/nojayos" >/dev/null 2>&1; RCS+="$? "
+head -n 7 "$WORK/cil/job.log" > "$WORK/cil/short.log"; cp "$WORK/cil/short.log" "$WORK/cil/job.log"
+cil 5 "$WORK/cil/jayos" "$WORK/cil/out2" >/dev/null 2>&1; RCS+="$?"
+check "  and could not run, 2, for no such job, an id that is no number, no checkout, or a log with a step missing" \
+    "2 2 2 2" "$RCS"
 
 # The CPU's stand-in (sandbox/standins/jayos-cpu) and the verb that
 # chooses one: the real helper, arguments and all, with none chosen; with one,
@@ -2214,7 +2347,7 @@ check: note nothing to fix, but 43 check(s) could not run
 check: ok a check
 check: skip the helper as root not exercised: not root, and no user namespace to be root in
 check: skip a full runtime directory not exercised: no mount namespace to fill a tmpfs in
-check: skip PyYAML's reading not exercised: python3 or its yaml module is not installed
+check: skip the real typst's output not exercised: no typst on PATH
 check: skip the check ran, but 2 case(s) in it did not:
 EOF
 glog() { # glog <name> <lines...>: a step's log as install.sh prints it, with record's exit
@@ -2229,7 +2362,7 @@ glog apply "${box_apply[@]}"; glog check "${box_check[@]}"
 OUT=$(gsort); rc=$?
 check "the gate's sort calls the box's own its optional programs, its counts, its namespace, setpriv and cgroup skips, a tally, and a skip its packages answer" \
     "0|13|0|2|2|1" \
-    "$rc|$(grep -cE "^           [+-] .*  \(" <<< "$OUT")|$(grep -c "the box does not explain" <<< "$OUT")|$(grep -cF '(wtype installed in the box)' <<< "$OUT")|$(grep -cF '(35 in CI, 33 in the box)' <<< "$OUT")|$(grep -cF "(python-yaml, which the image installs for the suites)" <<< "$OUT")"
+    "$rc|$(grep -cE "^           [+-] .*  \(" <<< "$OUT")|$(grep -c "the box does not explain" <<< "$OUT")|$(grep -cF '(wtype installed in the box)' <<< "$OUT")|$(grep -cF '(35 in CI, 33 in the box)' <<< "$OUT")|$(grep -cF "(typst, which the image installs for the suites)" <<< "$OUT")"
 glog check "  ok   a check" "  fail a new failure" "         the check ran, but 1 case(s) in it did not:" "         a step as nobody not exercised: not root, or no setpriv" "         the freeze not exercised: no cgroup2 hierarchy here" "  note nothing to fix, but 41 check(s) could not run" "exit 1"
 OUT=$(gsort); rc=$?
 check "  and the rest the change's, exit 1: a failure, and an exit status" "1|1|1|1" \
@@ -2260,13 +2393,13 @@ OUT=$(gsort); rc=$?
 check "  a count with no partner is the change's" "1|1" \
     "$rc|$(grep -cx '           - apply: note Install 35 package(s) from the repos needs root, and with no terminal sudo cannot ask for a password' <<< "$OUT")"
 glog apply "${box_apply[@]}"
-glog check "${box_check[@]:0:4}" "         PyYAML's reading not exercised: python3 or its yaml module is not installed" "${box_check[@]:4}"
-sed -i '/PyYAML/d' "$G/base.txt"
+glog check "${box_check[@]:0:4}" "         the real typst's output not exercised: no typst on PATH" "${box_check[@]:4}"
+sed -i '/typst/d' "$G/base.txt"
 OUT=$(gsort); rc=$?
 check "  a skip a harness package answers is the box's only where the box no longer prints it" "1|1" \
-    "$rc|$(grep -cx "           + check: skip PyYAML's reading not exercised: python3 or its yaml module is not installed" <<< "$OUT")"
+    "$rc|$(grep -cx "           + check: skip the real typst's output not exercised: no typst on PATH" <<< "$OUT")"
 glog check "${box_check[@]}"
-printf '%s\n' "check: skip PyYAML's reading not exercised: python3 or its yaml module is not installed" >> "$G/base.txt"
+printf '%s\n' "check: skip the real typst's output not exercised: no typst on PATH" >> "$G/base.txt"
 bash "$SRC/tools/ci-gate.sh" lines "$G/apply.log" "$G/check.log" > "$G/same.txt"
 OUT=$(bash "$ASSETS/gate.sh" --sort "$G/same.txt" "$G/apply.log" "$G/check.log" 2>&1); rc=$?
 check "  no line differing is 0, and says so" "0|1" "$rc|$(grep -cx 'gate: no line differs from the baseline' <<< "$OUT")"
@@ -2286,7 +2419,7 @@ while read -r pkg re; do
     grep -qE -- "$re" <<< "$BASE_SKIPS" || DEAD+="$pkg "
 done <<< "$ANSWERS"
 check "every package HARNESS_ANSWERS names is one box_harness names, and each answers a skip tools/ci/gate-baseline.txt holds" \
-    "19||" "$(grep -c . <<< "$ANSWERS")|$NOT_HARNESS|$DEAD"
+    "7||" "$(grep -c . <<< "$ANSWERS")|$NOT_HARNESS|$DEAD"
 # The same of HARNESS_MOVES, whose first half is a line the baseline holds.
 MOVES=$(source "$PACKAGES"; printf '%s\n' "${HARNESS_MOVES[@]}")
 BASE_BODIES=$(sed -nE 's/^[a-z-]+: //p' "$SRC/tools/ci/gate-baseline.txt")
@@ -2298,16 +2431,16 @@ while read -r pkg rest; do
     fi
 done <<< "$MOVES"
 check "every package HARNESS_MOVES names is one box_harness names, and the line each moves is one tools/ci/gate-baseline.txt holds" \
-    "3||" "$(grep -c . <<< "$MOVES")|$NOT_HARNESS|$DEAD"
+    "2||" "$(grep -c . <<< "$MOVES")|$NOT_HARNESS|$DEAD"
 # An answer is the box's only for a package the image installs: the same
 # answer, for a package HARNESS does not name, calls nothing the box's.
 G2="$WORK/g2"; mkdir -p "$G2"
 cp "$ASSETS/gate.sh" "$ASSETS/jayos.sh" "$G2/"
-sed -e "s/^    'python-yaml yaml module'$/    'not-in-the-image yaml module'/" "$PACKAGES" > "$G2/packages.sh"
+sed -e "s/^    'typst no typst/    'not-in-the-image no typst/" "$PACKAGES" > "$G2/packages.sh"
 glog check "${box_check[@]}"
 OUT=$(bash "$G2/gate.sh" --sort "$G/base.txt" "$G/apply.log" "$G/check.log" 2>&1 | sed -n '/^gate: the differences, sorted$/,$p'); rc=$?
 check "  and a skip answered for a package the image does not install is the change's" "1|1" \
-    "$(grep -c "not-in-the-image" "$G2/packages.sh")|$(grep -cx "           - check: skip PyYAML's reading not exercised: python3 or its yaml module is not installed" <<< "$OUT")"
+    "$(grep -c "not-in-the-image" "$G2/packages.sh")|$(grep -cx "           - check: skip the real typst's output not exercised: no typst on PATH" <<< "$OUT")"
 # A whole check CI skips for want of a harness package, run in the box: the
 # skip gone and the check's ok new are both the box's, where the ok begins
 # with the skip's subject, and an ok of another subject is the change's.
@@ -2329,38 +2462,38 @@ check "  and an ok of another subject beside it is the change's" "1|1" \
 # the pair is the box's, and either half alone, the pair across two labels or
 # the pair for a package the image does not install is the change's.
 G4="$WORK/g4"; mkdir -p "$G4"
-FF_OK="apply: ok firefox not installed, so its policy waits for it"
-FF_NOTE="note installing /etc/firefox/policies/policies.json needs root, and with no terminal sudo cannot ask for a password"
+US_CI="check: skip the live run not exercised: usbguard is not installed"
+US_BOX="the live run not exercised: umockdev-wrapper is not installed"
 g4() { bash "${1:-$ASSETS}/gate.sh" --sort "$G4/base.txt" "$G4/apply.log" "$G4/check.log" 2>&1 | sed -n '/^gate: the differences, sorted$/,$p'; return "${PIPESTATUS[0]}"; }
-printf '%s\n' "apply: exit 0" "$FF_OK" "check: exit 0" > "$G4/base.txt"
-printf '%s\n' "  $FF_NOTE" "exit 0" > "$G4/apply.log"
-printf '%s\n' "exit 0" > "$G4/check.log"
+printf '%s\n' "apply: exit 0" "check: exit 0" "$US_CI" > "$G4/base.txt"
+printf '%s\n' "exit 0" > "$G4/apply.log"
+printf '%s\n' "         $US_BOX" "exit 0" > "$G4/check.log"
 OUT=$(g4); rc=$?
 check "a line a harness package turns into another is the box's, both halves" "0|2" \
-    "$rc|$(grep -cF '(firefox, which the image installs for the suites, moves the line)' <<< "$OUT")"
-printf '%s\n' "exit 0" > "$G4/apply.log"
+    "$rc|$(grep -cF '(usbguard, which the image installs for the suites, moves the line)' <<< "$OUT")"
+printf '%s\n' "exit 0" > "$G4/check.log"
 OUT=$(g4); rc=$?
 check "  and CI's half, gone with nothing in its place, is the change's" "1|1" \
-    "$rc|$(grep -cxF "           - $FF_OK" <<< "$OUT")"
-printf '%s\n' "  $FF_NOTE" "exit 0" > "$G4/check.log"
+    "$rc|$(grep -cxF "           - $US_CI" <<< "$OUT")"
+printf '%s\n' "         $US_BOX" "exit 0" > "$G4/apply.log"
 OUT=$(g4); rc=$?
 check "  and so is the pair across two labels" "1|1|1" \
-    "$rc|$(grep -cxF "           - $FF_OK" <<< "$OUT")|$(grep -cxF "           + check: $FF_NOTE" <<< "$OUT")"
-printf '%s\n' "exit 0" > "$G4/check.log"
-printf '%s\n' "  ok   policy placed somewhere else" "exit 0" > "$G4/apply.log"
+    "$rc|$(grep -cxF "           - $US_CI" <<< "$OUT")|$(grep -cxF "           + apply: skip $US_BOX" <<< "$OUT")"
+printf '%s\n' "exit 0" > "$G4/apply.log"
+printf '%s\n' "  ok   the live run somewhere else" "exit 0" > "$G4/check.log"
 OUT=$(g4); rc=$?
 check "  and so is another line of the same label in the box's half's place" "1|1|1" \
-    "$rc|$(grep -cxF "           - $FF_OK" <<< "$OUT")|$(grep -cxF "           + apply: ok policy placed somewhere else" <<< "$OUT")"
+    "$rc|$(grep -cxF "           - $US_CI" <<< "$OUT")|$(grep -cxF "           + check: ok the live run somewhere else" <<< "$OUT")"
 printf '%s\n' "apply: exit 0" "check: exit 0" > "$G4/base.txt"
-printf '%s\n' "  $FF_NOTE" "exit 0" > "$G4/apply.log"
+printf '%s\n' "         $US_BOX" "exit 0" > "$G4/check.log"
 OUT=$(g4); rc=$?
 check "  and the box's half with no line of CI's gone" "1|1" \
-    "$rc|$(grep -cxF "           + apply: $FF_NOTE" <<< "$OUT")"
-printf '%s\n' "apply: exit 0" "$FF_OK" "check: exit 0" > "$G4/base.txt"
-sed -e "s/^    'firefox ^ok firefox not installed/    'not-in-the-image ^ok firefox not installed/" "$PACKAGES" > "$G2/packages.sh"
+    "$rc|$(grep -cxF "           + check: skip $US_BOX" <<< "$OUT")"
+printf '%s\n' "apply: exit 0" "check: exit 0" "$US_CI" > "$G4/base.txt"
+sed -e "s/^    'usbguard ^skip the live run/    'not-in-the-image ^skip the live run/" "$PACKAGES" > "$G2/packages.sh"
 OUT=$(g4 "$G2"); rc=$?
 check "  and the pair for a package the image does not install" "1|1|1" \
-    "$(grep -c "'not-in-the-image ^ok firefox" "$G2/packages.sh")|$rc|$(grep -cxF "           - $FF_OK" <<< "$OUT")"
+    "$(grep -c "'not-in-the-image ^skip the live run" "$G2/packages.sh")|$rc|$(grep -cxF "           - $US_CI" <<< "$OUT")"
 # A root install put off that names fewer packages in the box: the terminal's
 # tools, four of which the image installs. The box's names are CI's, in CI's
 # order, less some HARNESS installs, and the rest of the line is the same;
@@ -2418,31 +2551,9 @@ for step in apply check jayos-check; do
 done
 OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G6"/{apply,check,jayos-check}.log 2>&1); rc=$?
 check "the baseline's own lines, logged again, compare as the baseline" "0|1" "$rc|$(grep -cx 'gate: no line differs from the baseline' <<< "$OUT")"
-awk -v harness="fish fzf zoxide eza" '
-    BEGIN { n = split(harness, h, " "); for (i = 1; i <= n; i++) four[h[i]] = 1 }
-    /^  note [0-9]+ optional missing: / {
-        line = $0; sub(/^.* optional missing: /, "", line); m = split(line, w, " "); kept = ""; gone = 0
-        for (i = 1; i <= m; i++) if (w[i] in four) gone++; else kept = kept " " w[i]
-        printf "  note %d optional missing:%s\n", m - gone, kept; moved["optional"] += (gone == 4); next
-    }
-    /^  note Install [0-9]+ package\(s\) from the repos / {
-        match($0, /[0-9]+/); c = substr($0, RSTART, RLENGTH); sub(/Install [0-9]+ /, "Install " (c - 4) " "); print; moved["count"]++; next
-    }
-    /^  note installing fish starship zoxide fzf eza fastfetch tealdeer needs root, / {
-        sub(/installing fish starship zoxide fzf eza fastfetch tealdeer /, "installing starship fastfetch tealdeer "); print; moved["deferred"]++; next
-    }
-    { print }
-    END { printf "%d %d %d\n", moved["optional"], moved["count"], moved["deferred"] > "/dev/stderr" }' \
-    "$G6/apply.log" > "$G6/apply.box" 2> "$G6/apply.moved"
-mv "$G6/apply.box" "$G6/apply.log"
-FISH_SKIPS='^         (the fish helpers run|fzf itself|the bindings under a real fish|the aliases against a real eza|the generated integration) not exercised: '
-CHECK_MOVED="$(grep -cE "$FISH_SKIPS" "$G6/check.log") $(grep -c '^         the check ran, but 5 case(s) in it did not:$' "$G6/check.log")"
-grep -vE "$FISH_SKIPS" "$G6/check.log" | awk '/^         the check ran, but (5|1) case\(s\) in it did not:$/ && !(n[$0]++) { next } { print }' > "$G6/check.box"
-mv "$G6/check.box" "$G6/check.log"
-OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G6"/{apply,check,jayos-check}.log 2>&1 | sed -n '/^gate: the differences, sorted$/,$p'); rc=$?
-check "and as the box with fish, fzf, zoxide and eza prints them, every line that moves is the box's own" \
-    "1 1 1|5 1|0|1|2|2|2|5" \
-    "$(cat "$G6/apply.moved")|$CHECK_MOVED|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, fzf, fish, eza installed in the box)' <<< "$OUT")|$(grep -cF '(fish, zoxide, fzf, eza installed in the box, so not put off)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((fish|fzf|zoxide|eza), which the image installs for the suites\)' <<< "$OUT")"
+# The box with the harness prints CI's own lines, the check above: CI
+# installs the harness itself since JayOS's baseline is a run's on GitHub,
+# so the terminal's four tools, fish, fzf, zoxide and eza, move nothing.
 # And with BOX_ONLY's too, as the box prints them once it has those seven:
 # the skips six of them answer gone, the two lines usbguard and udisks2 move
 # moved, and cava, udisksctl and magick gone from the optional programs
@@ -2486,7 +2597,7 @@ awk -v answered="$G7/answered" '
 OUT=$(bash "$ASSETS/gate.sh" --sort "$SRC/tools/ci/gate-baseline.txt" "$G7"/{apply,check,jayos-check}.log 2>&1 | sed -n '/^gate: the differences, sorted$/,$p'); rc=$?
 check "and as the box with BOX_ONLY's seven too prints them, every line that moves is the box's own" \
     "2|10 2|0|1|2|2|10|4" \
-    "$(cat "$G7/apply.moved")|$(cat "$G7/check.moved")|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(zoxide, cava, fzf, udisksctl, fish, magick, eza installed in the box)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((cava|typst|tinymist|fwupd|usbguard|imagemagick), which the image installs for the suites\)' <<< "$OUT")|$(grep -cE '\((usbguard|udisks2), which the image installs for the suites, moves the line\)' <<< "$OUT")"
+    "$(cat "$G7/apply.moved")|$(cat "$G7/check.moved")|$rc|$(grep -cx "gate: every line that differs is the box's own" <<< "$OUT")|$(grep -cF '(cava, udisksctl, magick installed in the box)' <<< "$OUT")|$(grep -cE '\([0-9]+ in CI, [0-9]+ in the box\)' <<< "$OUT")|$(grep -cE '\((cava|typst|tinymist|fwupd|usbguard|imagemagick), which the image installs for the suites\)' <<< "$OUT")|$(grep -cE '\((usbguard|udisks2), which the image installs for the suites, moves the line\)' <<< "$OUT")"
 
 CODE_GATE=$(grep -vE '^[[:space:]]*#' "$GATE")
 check "the gate in the box runs the commit's compare and baseline, sorted by this repository's gate.sh, and exits as the sort does" "1|1" \
@@ -2789,7 +2900,7 @@ for v in $VERBS; do
     grep -qE "^#   sandbox\.sh $v( |$)" "$SANDBOX" || UNNAMED+="header:$v "
     grep -qE "sandbox\.sh $v( |\`|$)|\`${v}[\` ]" "$GUIDE" || UNNAMED+="guide:$v "
 done
-check "every verb sandbox.sh takes, fifty-two, is in its header's list and in docs/SANDBOX.md" "52|" \
+check "every verb sandbox.sh takes, fifty-four, is in its header's list and in docs/SANDBOX.md" "54|" \
     "$(grep -c . <<< "$VERBS")|$UNNAMED"
 
 CF=$(grep -vE '^[[:space:]]*#' "$CONTAINERFILE")

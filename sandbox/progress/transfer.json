@@ -1,0 +1,16 @@
+{
+ "transfers": [
+  {
+   "id": "1",
+   "direction": "out",
+   "device": "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF",
+   "address": "AA:BB:CC:DD:EE:FF",
+   "deviceName": "Pixel 9",
+   "file": "holiday-photos.zip",
+   "path": "/home/sandbox/Downloads/holiday-photos.zip",
+   "size": 80000000,
+   "transferred": 61600000,
+   "status": "active"
+  }
+ ]
+}
