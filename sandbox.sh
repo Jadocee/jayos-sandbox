@@ -127,12 +127,31 @@
 #                                   Hyprland brings up, drawn as a PNG
 #   sandbox.sh posture tablet|laptop|real
 #                                   the Surface's tablet-mode switch, written
+#   sandbox.sh progress [<state> | off]
+#                                   the island's progress stood in for: a
+#                                   Steam download, the launcher's installs
+#                                   and a Bluetooth transfer, from
+#                                   sandbox/progress (stack, many, download,
+#                                   paused, installs, transfer)
 #   sandbox.sh package <name>       one of the shell's own packages, built from
 #                                   its pinned recipe and installed: jayos-audio
 #                                   (every device the audio surfaces draw),
-#                                   jayos-bluetooth, jayos-sony-xm5
+#                                   jayos-bluetooth, jayos-sony-xm5,
+#                                   jayos-moonlander, jayos-video,
+#                                   jayos-todoist, jayos-bitwarden,
+#                                   jayos-localsend
 #   sandbox.sh exec ...             any command inside, in /src
 #   sandbox.sh destroy              the container removed (--volumes: its caches too)
+#
+# On the host, with gh logged in:
+#
+#   sandbox.sh ci-lines <id> [outdir]
+#                                   a run of JayOS's CI on GitHub, by its
+#                                   run's or its gate job's id: the gate's
+#                                   logs rebuilt from the job's log, compared
+#                                   with tools/ci/gate-baseline.txt, and
+#                                   written as a whole baseline
+#                                   (sandbox/ci-lines.sh)
 #
 # Or through compose, the same image, container and volumes:
 #
@@ -1322,7 +1341,7 @@ walk() { # walk <id> [arg] | all: a pad's walk, every report of `all` copied out
 # the runtime dependencies. The package is kept in the cache, so a container
 # made again installs it without building it again; the build's tree, a
 # gigabyte for jayos-audio, is removed.
-OWN_PACKAGES=(jayos-audio jayos-bluetooth jayos-sony-xm5)
+OWN_PACKAGES=(jayos-audio jayos-bluetooth jayos-sony-xm5 jayos-moonlander jayos-video jayos-todoist jayos-bitwarden jayos-localsend)
 
 package() { # package <name>
     local name="${1:-}"
@@ -1562,13 +1581,13 @@ vm_down() {
 LOCK="${SANDBOX_LOCK:-$CACHE/$NAME.lock}"
 
 # The verbs that change or read a box's tree or session. build makes an
-# image, compose-file prints a file and the vm verbs drive the VM, none of
-# which a box run disturbs: tests/test-sandbox.sh files every verb of the
+# image, compose-file prints a file, ci-lines reads a run on GitHub and the
+# vm verbs drive the VM, none of which a box run disturbs: tests/test-sandbox.sh files every verb of the
 # dispatch below as one or the other.
 locks_box() { # locks_box <verb>
     case "$1" in
         create|install|check|verify|suites|probe|mutate|gate|sync|fullrun|backdrop) return 0 ;;
-        up|restart|down|deploy|network|pad|posture|game|cpu|monitors|status|logs) return 0 ;;
+        up|restart|down|deploy|network|pad|posture|game|progress|cpu|monitors|status|logs) return 0 ;;
         accept|doctor|audio|pointer|size|startup|renders|packages|scene|frames) return 0 ;;
         open|list|hyprctl|shot|pages|surfaces|walk|exec|package|compose|destroy) return 0 ;;
         *) return 1 ;;
@@ -1645,7 +1664,7 @@ case "$verb" in
     backdrop) backdrop "$@" ;;
     # up and restart give the home back first, and say what the image lacks.
     up|restart) repair_home; packages_note; in_box sandbox-session "$verb" "$@" ;;
-    down|deploy|network|pad|posture|game|cpu|monitors|status|logs|accept|doctor|audio|pointer|size|startup|renders) in_box sandbox-session "$verb" "$@" ;;
+    down|deploy|network|pad|posture|game|progress|cpu|monitors|status|logs|accept|doctor|audio|pointer|size|startup|renders) in_box sandbox-session "$verb" "$@" ;;
     packages) packages "$@" ;;
     scene) scene "$@" ;;
     frames) frames "$@" ;;
@@ -1679,6 +1698,10 @@ case "$verb" in
             podman volume rm "$NAME-target" "$NAME-node" >/dev/null 2>&1 && echo "removed its volumes"
         fi
         ;;
+    ci-lines)
+        need_jayos
+        [[ -n "${1:-}" ]] || die "usage: sandbox.sh ci-lines <run or job id> [outdir]"
+        bash "$ASSETS/ci-lines.sh" "$1" "$JAYOS" "${2:-}" ;;
     vm-fetch) vm_fetch ;;
     vm-up) vm_up ;;
     vm-shot) vm_shot "$@" ;;

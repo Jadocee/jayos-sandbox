@@ -346,8 +346,10 @@ Those devices reach the volume popup only through `jayos-audio-state`, from
 the jayos-audio package, which no container stage installs: without it the
 popup says *The jayos-audio package is not installed* and lists nothing.
 `package <name>` builds one of the shell's own packages -- jayos-audio,
-jayos-bluetooth or jayos-sony-xm5 -- from the recipe the JayOS checkout pins, as
-bootstrap does: the recipe's missing dependencies installed first, then
+jayos-bluetooth, jayos-sony-xm5, jayos-moonlander, jayos-video,
+jayos-todoist, jayos-bitwarden or jayos-localsend, since 2026-12-08 every one
+the checkout pins a release of -- from the recipe the JayOS checkout pins, as
+bootstrap does and the shell's own Install builds the last five: the recipe's missing dependencies installed first, then
 `makepkg` in a copy of it as you, then `pacman -U` as the container's root.
 jayos-audio's first build compiles DeepFilterNet: 7 min 20 s here, on
 2026-11-16. The package is kept in the cache, so a container made again installs it
@@ -1000,6 +1002,53 @@ Three things to know before reading a VM run as evidence:
 network when it is merely parsed, and the script asks for a typed sentence
 before it replaces pacman (the JayOS checkout's
 `docs/reference/DEPENDENCIES.md`).
+
+### The island's progress, stood in for
+
+The island stacks a Steam download, the launcher's installs and a file going
+over Bluetooth (JayOS's `ts/src/services/IslandJobs.ts`), and a box has none
+of the three: no Steam library, no install running, no device.
+
+- **`progress <state>`** takes a state from `sandbox/progress/`: `stack`, one
+  of each; `many`, five, past the three rows the island draws; `download`;
+  `paused`; `installs`, one running, one building and one waiting; and
+  `transfer`.
+  - Its download goes to `jayos-steam-downloads`' stand-in, which the shell
+    runs as its watcher and which writes it where the real watcher writes,
+    `$XDG_RUNTIME_DIR/quickshell/steam/state.json`, every two seconds, for as
+    long as it runs: the island drops a download whose watcher has stopped.
+    The verb ends the watcher the shell started, and the shell's restart,
+    three seconds on, is the stand-in's.
+  - Its installs are written where the launcher's runner writes its lines,
+    each `at` a day ahead: a running line the runner has not written for 45
+    seconds is one the shell drops, and no runner beats here. The island
+    draws them while the launcher is shut.
+  - Its transfers go to the Bluetooth stand-in, which lists them in the
+    state it prints. They are drawn only where a Bluetooth state is chosen,
+    `network bluetooth one`, and the verb says so where none is.
+  - `progress off` takes all three away.
+
+Then `shot` draws the stack, and the badge once the island has collapsed,
+eight seconds on.
+
+## A run of CI on GitHub, read back
+
+**`ci-lines <id> [outdir]`** runs on the host, with `gh` logged in. The id is
+a run's, whose job named `gate` is taken, or the gate job's own. The job's
+log is fetched, each line's timestamp and colour taken off, and the output of
+the three steps `tools/ci/arch-setup.sh` records -- apply, check and
+jayos-check -- cut back out of it, as the job wrote them. The JayOS
+checkout's `tools/ci-gate.sh` then compares their lines with
+`tools/ci/gate-baseline.txt` and writes them as a whole baseline, its header
+the run's image, mirror and commit, to `outdir/gate-baseline.txt`.
+
+GitHub serves no API for a job's summary, where the gate job writes that
+block, so it could only be copied out of a browser; the logs rebuilt from the
+job's log give the job's own comparison back, line for line. On 2026-12-08
+it read the release `v2026.12.1` refused and the run by hand on the branch
+that fixed it, whose lines are the baseline JayOS records (its
+`docs/development/RELEASES.md`, *The baseline*). Exit 0 where the lines are
+the baseline's, 1 where one moved, and 2 where it could not run.
 
 ## Behind a proxy
 

@@ -1,0 +1,31 @@
+{
+ "installs": {
+  "obsidian": {
+   "status": "running",
+   "name": "Obsidian",
+   "icon": "obsidian",
+   "phase": "Downloading",
+   "progress": 0.2,
+   "pulse": false,
+   "reason": ""
+  },
+  "winboat": {
+   "status": "running",
+   "name": "WinBoat",
+   "icon": "winboat",
+   "phase": "Building",
+   "progress": 0,
+   "pulse": true,
+   "reason": ""
+  },
+  "gimp": {
+   "status": "queued",
+   "name": "GIMP",
+   "icon": "gimp",
+   "phase": "",
+   "progress": 0,
+   "pulse": false,
+   "reason": ""
+  }
+ }
+}

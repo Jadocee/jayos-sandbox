@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#
+# jayos-steam-downloads, stood in for: a box has no Steam, so the real watcher
+# finds no library and the island never draws a download. With a progress
+# state chosen (`sandbox-session progress <state>`), `--watch` writes that
+# state's download where the real watcher writes its own,
+# $XDG_RUNTIME_DIR/quickshell/steam/state.json, and keeps running, as the
+# island needs its watcher to: a state file with no watcher running is old
+# news to it (IslandService.qml, applySteam). The file is written again every
+# two seconds, so a state changed while the shell runs is drawn within two.
+# With none chosen, the real helper answers, arguments and all.
+
+state="${SANDBOX_NET:-/nonexistent}/steam.json"
+real="${SANDBOX_REAL_BIN:-$HOME/.local/bin}/jayos-steam-downloads"
+if [[ ! -r "$state" ]]; then
+    [[ -x "$real" ]] && exec "$real" "$@"
+    echo "jayos-steam-downloads: the sandbox's stand-in has no download chosen" >&2
+    exit 1
+fi
+case " $* " in
+    *" --watch "*)
+        dir="${XDG_RUNTIME_DIR:-/tmp}/quickshell/steam"
+        mkdir -p "$dir"
+        while :; do
+            # Written beside and renamed over, as the real watcher writes it:
+            # a FileView reading a half-written file reads no download.
+            if [[ -r "$state" ]]; then
+                cp -f "$state" "$dir/.state.json.tmp" && mv -f "$dir/.state.json.tmp" "$dir/state.json"
+            else
+                printf '{"state":"idle"}\n' > "$dir/.state.json.tmp" && mv -f "$dir/.state.json.tmp" "$dir/state.json"
+            fi
+            sleep 2
+        done ;;
+    *) cat "$state" ;;
+esac

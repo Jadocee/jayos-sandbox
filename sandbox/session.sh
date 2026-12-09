@@ -363,8 +363,9 @@ clear_stale_sockets() {
 }
 
 # The two helper directories the shell is started with (the header says
-# why): every helper a link to the real one, and the stand-ins over three of
-# them. Made again at every `up`, so a helper an install added since is in it.
+# why): every helper a link to the real one, and the stand-ins over those a
+# box has nothing behind. Made again at every `up`, so a helper an install
+# added since is in it.
 standin_bins() {
     local bin="$STATE/bin" pkg="$STATE/pkgbin" f
     rm -rf "$bin" "$pkg" "$STATE/path"
@@ -379,6 +380,7 @@ standin_bins() {
     ln -sfn "$ASSETS/standins/jayos-controllers" "$bin/jayos-controllers"
     ln -sfn "$ASSETS/standins/jayos-game-freeze" "$bin/jayos-game-freeze"
     ln -sfn "$ASSETS/standins/jayos-steam-library" "$bin/jayos-steam-library"
+    ln -sfn "$ASSETS/standins/jayos-steam-downloads" "$bin/jayos-steam-downloads"
     ln -sfn "$ASSETS/standins/jayos-cpu" "$bin/jayos-cpu"
     ln -sfn "$ASSETS/standins/jayos-bluetooth" "$pkg/jayos-bluetooth"
 }
@@ -832,6 +834,74 @@ posture() { # posture tablet|laptop|real
         *) echo "usage: sandbox-session posture tablet|laptop|real" >&2; return 1 ;;
     esac
     echo "posture: ${1} (the bar reads it at once, or within three seconds)"
+}
+
+# Progress on the island, stood in for: the three kinds the island stacks
+# (IslandJobs.ts) -- Steam's download, the launcher's installs, and a file
+# going over Bluetooth. `progress <state>` takes a state from
+# sandbox/progress/: its `steam` for jayos-steam-downloads' stand-in, which
+# the shell runs as its watcher; its `installs` written where the launcher's
+# runner writes its lines, each `at` a day ahead, since a running line the
+# runner has not written for 45 seconds is one the shell drops
+# (LazyInstall.ts, STALE_SECONDS) and no runner beats here; and its
+# `transfers` for the Bluetooth stand-in, drawn where a Bluetooth state is
+# chosen (`network bluetooth one`). The watcher the shell started is ended,
+# so that its restart, three seconds on, is the stand-in's with the state.
+# `progress off` takes all three away.
+progress() { # progress [<state> | off]
+    load_state || { echo "not up" >&2; return 2; }
+    [[ -d "$STATE/bin" ]] \
+        || { echo "this session started without the stand-ins (SANDBOX_STANDINS=0, or an older sandbox-session): restart it" >&2; return 2; }
+    local want="${1:-}" src lazy="$RUN/quickshell/lazy-install"
+    case "$want" in
+        "") printf 'progress: %s\n' "$(cat "$STATE/net/progress.state" 2>/dev/null || echo "none stood in")"; return 0 ;;
+        off)
+            rm -f "$STATE/net/steam.json" "$STATE/net/bluetooth-transfers.json" "$STATE/net/progress.state"
+            [[ -f "$lazy/state.json" ]] && printf '{}\n' > "$lazy/state.json"
+            pkill -f 'jayos-steam-downloads --watch' 2>/dev/null
+            echo "no progress stood in: each row goes as its source clears"; return 0 ;;
+    esac
+    src="$ASSETS/progress/$want.json"
+    if [[ ! "$want" =~ ^[a-z]+$ || ! -r "$src" ]]; then
+        local have; have=$(cd "$ASSETS/progress" 2>/dev/null && ls -- *.json 2>/dev/null | sed 's/\.json$//' | paste -sd' ')
+        echo "no progress state '$want'; there are: ${have:-none}" >&2
+        return 1
+    fi
+    mkdir -p "$STATE/net" "$lazy"
+    chmod 700 "$lazy"
+    python3 -I - "$src" "$STATE/net" "$lazy/state.json" <<'PYEND' || { echo "could not write the progress state" >&2; return 1; }
+import json, os, sys, time
+src, net, lazy = sys.argv[1:4]
+state = json.load(open(src))
+ahead = int(time.time()) + 86400
+
+def put(path, value):
+    # Beside and renamed over: a reader of half a file reads nothing.
+    with open(path + ".tmp", "w") as f:
+        json.dump(value, f)
+    os.replace(path + ".tmp", path)
+
+def drop(path):
+    if os.path.exists(path):
+        os.remove(path)
+
+if state.get("steam"):
+    put(f"{net}/steam.json", state["steam"])
+else:
+    drop(f"{net}/steam.json")
+# In the file's order, the first waiting longest, as the runner's own lines are.
+put(lazy, {k: dict(v, at=ahead + i) for i, (k, v) in enumerate(state.get("installs", {}).items())})
+if state.get("transfers"):
+    put(f"{net}/bluetooth-transfers.json", state["transfers"])
+else:
+    drop(f"{net}/bluetooth-transfers.json")
+PYEND
+    echo "$want" > "$STATE/net/progress.state"
+    pkill -f 'jayos-steam-downloads --watch' 2>/dev/null
+    if [[ -r "$STATE/net/bluetooth-transfers.json" && ! -r "$STATE/net/bluetooth.json" ]]; then
+        echo "  note: no Bluetooth state is chosen, so its transfer is not drawn: sandbox.sh network bluetooth one"
+    fi
+    echo "progress: $want (on the island within a few seconds, while the launcher is shut)"
 }
 
 # A game suspended, stood in for: what Quick Resume's island pill, the quick
@@ -1788,6 +1858,7 @@ case "$verb" in
     pad) pad "$@" ;;
     posture) posture "$@" ;;
     game) game "$@" ;;
+    progress) progress "$@" ;;
     cpu) cpu "$@" ;;
     monitors) monitors "$@" ;;
     scene) scene "$@" ;;

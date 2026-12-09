@@ -1,0 +1,37 @@
+{
+ "steam": {
+  "state": "downloading",
+  "name": "Portal 2",
+  "percent": 50,
+  "rateText": "38.4 MB/s",
+  "etaText": "6m",
+  "doneText": "6.4 GB",
+  "totalText": "12.8 GB",
+  "queued": 0
+ },
+ "installs": {
+  "obsidian": {
+   "status": "running",
+   "name": "Obsidian",
+   "icon": "obsidian",
+   "phase": "Downloading",
+   "progress": 0.2,
+   "pulse": false,
+   "reason": ""
+  }
+ },
+ "transfers": [
+  {
+   "id": "1",
+   "direction": "in",
+   "device": "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF",
+   "address": "AA:BB:CC:DD:EE:FF",
+   "deviceName": "Pixel 9",
+   "file": "IMG_2041.HEIC",
+   "path": "/home/sandbox/Downloads/IMG_2041.HEIC",
+   "size": 5000000,
+   "transferred": 4000000,
+   "status": "active"
+  }
+ ]
+}
